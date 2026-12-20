@@ -327,6 +327,12 @@ struct ContentView: View {
     }
 
     private func mark(_ word: String, _ lift: String) {
+        if effort[lift] == word {
+            effort[lift] = ""
+            easyStreak[lift] = 0
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            return
+        }
         if word == "easy" {
             easyStreak[lift] = (effort[lift] == "easy" ? (easyStreak[lift] ?? 1) + 1 : 1)
         } else {
