@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var restEnd: Date? = nil
     @State private var restTotal: Int = 1
     @State private var showDone = false
+    @State private var now = Date()
 
     private let heart = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
@@ -56,12 +57,21 @@ struct ContentView: View {
             }
         }
         .background(paper.ignoresSafeArea())
+        .preferredColorScheme(.light)
         .safeAreaInset(edge: .bottom) { footer }
         .overlay { if showDone { donePanel } }
         .onReceive(heart) { _ in
-            if let end = restEnd, end.timeIntervalSinceNow <= 0 { restEnd = nil }
+            now = Date()
+            if let end = restEnd, end.timeIntervalSinceNow <= 0 {
+                restEnd = nil
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            }
         }
-        .onAppear(perform: load)
+        .onAppear {
+            load()
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: ticks) { save() }
         .onChange(of: weights) { save() }
         .onChange(of: effort) { save() }
@@ -70,10 +80,23 @@ struct ContentView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("NEXT UP")
-                .font(.system(size: 10, weight: .bold))
-                .tracking(1.7)
-                .foregroundStyle(lav)
+            HStack(alignment: .firstTextBaseline) {
+                Text("NEXT UP")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.7)
+                    .foregroundStyle(lav)
+                Spacer()
+                Button {
+                    rotation = (rotation + Plan.sessions.count - 1) % Plan.sessions.count
+                    restEnd = nil
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(soft)
+                }
+                .buttonStyle(.plain)
+            }
             Text(session.title)
                 .font(.system(size: 26, weight: .semibold, design: .serif))
                 .foregroundStyle(ink)
@@ -134,12 +157,18 @@ struct ContentView: View {
         let done = ticks[key] ?? []
         let count = setsFor(ex, index: index)
         let lift = liftKey(ex)
+        let hot = LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing)
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(ex.name).font(.system(size: 14.5)).foregroundStyle(ink)
+                Text(ex.name)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(ink)
                 Spacer()
-                Text("\(count)×\(ex.reps)").font(.system(size: 11)).foregroundStyle(soft)
+                Text("\(count)×\(ex.reps)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(soft)
                 TextField("lb", value: Binding(
                     get: { weights[lift] ?? 0 },
                     set: { weights[lift] = $0 }
@@ -157,7 +186,7 @@ struct ContentView: View {
                         toggle(key, s, rest: ex.rest + extraRest)
                     } label: {
                         RoundedRectangle(cornerRadius: 7)
-                            .fill(done.contains(s) ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color.clear))
+                            .fill(done.contains(s) ? AnyShapeStyle(hot) : AnyShapeStyle(Color.clear))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 7)
                                     .stroke(done.contains(s) ? Color.clear : lav.opacity(0.40), lineWidth: 1.5)
@@ -184,7 +213,7 @@ struct ContentView: View {
                             .frame(height: 28)
                             .background(
                                 RoundedRectangle(cornerRadius: 9)
-                                    .fill(effort[lift] == word ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color.clear))
+                                    .fill(effort[lift] == word ? AnyShapeStyle(hot) : AnyShapeStyle(Color.clear))
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 9)
@@ -213,11 +242,13 @@ struct ContentView: View {
                     .monospacedDigit()
                     .foregroundStyle(lav)
                     .frame(minWidth: 46, alignment: .leading)
+
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(lav.opacity(0.16))
                         Capsule()
-                            .fill(LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav], startPoint: .leading, endPoint: .trailing))
+                            .fill(LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav],
+                                                 startPoint: .leading, endPoint: .trailing))
                             .frame(width: geo.size.width * progress)
                     }
                 }
@@ -234,7 +265,8 @@ struct ContentView: View {
                     .frame(height: 50)
                     .background(
                         RoundedRectangle(cornerRadius: 16)
-                            .fill(LinearGradient(colors: [Color(red: 0.71, green: 0.61, blue: 1.0), lav], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .fill(LinearGradient(colors: [Color(red: 0.71, green: 0.61, blue: 1.0), lav],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
                     )
             }
             .buttonStyle(.plain)
@@ -247,13 +279,13 @@ struct ContentView: View {
 
     private var restLabel: String {
         guard let end = restEnd else { return "rest" }
-        let remaining = max(0, Int(end.timeIntervalSinceNow.rounded()))
+        let remaining = max(0, Int(end.timeIntervalSince(now).rounded()))
         return String(format: "%d:%02d", remaining / 60, remaining % 60)
     }
 
     private var progress: Double {
         guard let end = restEnd else { return 0 }
-        let remaining = max(0, end.timeIntervalSinceNow)
+        let remaining = max(0, end.timeIntervalSince(now))
         let total = Double(restTotal)
         if total <= 0 { return 0 }
         return min(1, max(0, 1 - remaining / total))
