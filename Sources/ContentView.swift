@@ -6,6 +6,8 @@ struct ContentView: View {
     @AppStorage("recovery") private var recovery = "green"
     @AppStorage("minutes") private var minutes = 60
 
+    @ObservedObject private var sync = GainSync.shared
+
     @State private var ticks: [String: [Int]] = [:]
     @State private var weights: [String: Double] = [:]
     @State private var effort: [String: String] = [:]
@@ -14,6 +16,7 @@ struct ContentView: View {
     @State private var restEnd: Date? = nil
     @State private var restTotal: Int = 1
     @State private var showDone = false
+    @State private var showSync = false
     @State private var now = Date()
 
     private let heart = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
@@ -60,6 +63,7 @@ struct ContentView: View {
         .preferredColorScheme(.light)
         .safeAreaInset(edge: .bottom) { footer }
         .overlay { if showDone { donePanel } }
+        .sheet(isPresented: $showSync) { SyncSheet(showing: $showSync) }
         .onReceive(heart) { _ in
             now = Date()
             if let end = restEnd, end.timeIntervalSinceNow <= 0 {
@@ -86,6 +90,16 @@ struct ContentView: View {
                     .tracking(1.7)
                     .foregroundStyle(lav)
                 Spacer()
+                Button {
+                    showSync = true
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(sync.hasToken ? lav : soft.opacity(0.6))
+                        .padding(.trailing, 14)
+                }
+                .buttonStyle(.plain)
                 Button {
                     rotation = (rotation + Plan.sessions.count - 1) % Plan.sessions.count
                     restEnd = nil
@@ -166,7 +180,7 @@ struct ContentView: View {
                     .font(.system(size: 14.5))
                     .foregroundStyle(ink)
                 Spacer()
-                Text("\(count)×\(ex.reps)")
+                Text("\(count) x \(ex.reps)")
                     .font(.system(size: 11))
                     .foregroundStyle(soft)
                 TextField("lb", value: Binding(
@@ -192,8 +206,8 @@ struct ContentView: View {
                                     .stroke(done.contains(s) ? Color.clear : lav.opacity(0.40), lineWidth: 1.5)
                             )
                             .overlay(
-                                Text(done.contains(s) ? "✓" : "")
-                                    .font(.system(size: 12, weight: .semibold))
+                                Text(done.contains(s) ? "done" : "")
+                                    .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(.white)
                             )
                             .frame(width: 28, height: 28)
@@ -226,7 +240,7 @@ struct ContentView: View {
             }
 
             if (easyStreak[lift] ?? 0) >= 2 {
-                Text(ex.bar ? "easy twice — add five pounds." : "easy twice — up one notch.")
+                Text(ex.bar ? "easy twice, add five pounds." : "easy twice, up one notch.")
                     .font(.system(size: 11).italic())
                     .foregroundStyle(lav)
             }
@@ -302,7 +316,7 @@ struct ContentView: View {
                 Text("That's it.")
                     .font(.system(size: 30, weight: .semibold, design: .serif))
                     .foregroundStyle(ink)
-                Text("Next session is \(Plan.sessions[rotation % Plan.sessions.count].title).\nTap anywhere to close.")
+                Text("Next session is " + Plan.sessions[rotation % Plan.sessions.count].title + ". Sync: " + sync.status + ". Tap anywhere to close.")
                     .font(.system(size: 14))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(soft)
@@ -343,6 +357,24 @@ struct ContentView: View {
     }
 
     private func finish() {
+        let log = SessionLog(
+            date: Plan.todayKey,
+            session: session.title,
+            minutes: minutes,
+            recovery: recovery,
+            finishedAt: ISO8601DateFormatter().string(from: Date()),
+            sets: visible.enumerated().map { index, ex in
+                SetLog(
+                    exercise: ex.name,
+                    sets: (ticks[tickKey(ex)] ?? []).count,
+                    planned: setsFor(ex, index: index),
+                    weight: weights[liftKey(ex)],
+                    effort: effort[liftKey(ex)]
+                )
+            }
+        )
+        Task { await sync.push(log) }
+
         rotation = (rotation + 1) % Plan.sessions.count
         restEnd = nil
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
