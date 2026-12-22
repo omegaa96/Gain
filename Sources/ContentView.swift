@@ -1,12 +1,17 @@
 import SwiftUI
 import UIKit
+import AudioToolbox
 
 struct ContentView: View {
     @AppStorage("rotation") private var rotation = 0
     @AppStorage("recovery") private var recovery = "green"
     @AppStorage("minutes") private var minutes = 60
+    @AppStorage("kgMode") private var kgMode = true
+    @AppStorage("weighIn") private var weighIn = ""
+    @State private var showWeigh = false
 
     @ObservedObject private var sync = GainSync.shared
+    @ObservedObject private var heartRate = HeartReader.shared
 
     @State private var ticks: [String: [Int]] = [:]
     @State private var weights: [String: Double] = [:]
@@ -45,6 +50,53 @@ struct ContentView: View {
     private func tickKey(_ ex: Exercise) -> String { "\(Plan.todayKey)|\(session.id)|\(ex.id)" }
     private func liftKey(_ ex: Exercise) -> String { "\(session.id)|\(ex.id)" }
 
+    private let lbPlates: [Double] = [45, 35, 25, 10, 5, 2.5]
+    private let kgPlates: [Double] = [20, 15, 10, 5, 2.5, 1.25]
+
+    /// 20 kg is the bar at his gym; 44 lb is the same bar for the lb side of the switch.
+    private var barWeight: Double { kgMode ? 20 : 44 }
+    private var unit: String { kgMode ? "kg" : "lb" }
+    private var plateSizes: [Double] { kgMode ? kgPlates : lbPlates }
+
+    private func fmt(_ v: Double) -> String {
+        v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v)
+    }
+
+    /// What to hang on each end of the bar, from the weight already typed in.
+    private func plateHint(_ lift: String, barbell: Bool) -> String? {
+        guard barbell else { return nil }
+        let total = weights[lift] ?? 0
+        guard total > barWeight + 0.01 else { return nil }
+        var rest = (total - barWeight) / 2
+        var out: [Double] = []
+        for p in plateSizes {
+            while rest >= p - 0.01 {
+                out.append(p)
+                rest -= p
+            }
+        }
+        guard !out.isEmpty else { return nil }
+        let shown = out.map(fmt).joined(separator: " + ")
+        if rest > 0.05 { return "each side: \(shown)  (\(fmt(rest)) \(unit) short)" }
+        return "each side: \(shown)"
+    }
+
+    /// Three warm-up sets: half, about seventy percent, then a single near the working weight.
+    private func warmupHint(_ lift: String, barbell: Bool) -> String? {
+        guard barbell else { return nil }
+        let total = weights[lift] ?? 0
+        guard total > barWeight + 10 else { return nil }
+        let steps: [Double] = [0.5, 0.7, 0.85]
+        let reps = [5, 3, 2]
+        let sets = steps.enumerated().map { i, p in
+            let raw = barWeight + (total - barWeight) * p
+            let step = kgMode ? 2.5 : 5
+            let rounded = (raw / step).rounded() * step
+            return "\(fmt(rounded)) x \(reps[i])"
+        }
+        return "warm up: " + sets.joined(separator: ", ")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -64,15 +116,25 @@ struct ContentView: View {
         .safeAreaInset(edge: .bottom) { footer }
         .overlay { if showDone { donePanel } }
         .sheet(isPresented: $showSync) { SyncSheet(showing: $showSync) }
+        .alert("Weigh-in", isPresented: $showWeigh) {
+            TextField("lb", text: $weighIn)
+                .keyboardType(.decimalPad)
+            Button("Save") { pushWeighIn() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Sunday weigh-in, in pounds.")
+        }
         .onReceive(heart) { _ in
             now = Date()
-            if let end = restEnd, end.timeIntervalSinceNow <= 0 {
+            if let end = restEnd, end.timeIntervalSinceNow <= 0, !holding {
                 restEnd = nil
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
+                AudioServicesPlaySystemSound(1007)
             }
         }
         .onAppear {
             load()
+            HeartReader.shared.start()
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -90,6 +152,25 @@ struct ContentView: View {
                     .tracking(1.7)
                     .foregroundStyle(lav)
                 Spacer()
+                Button {
+                    unitToggle()
+                } label: {
+                    Text(unit)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(soft)
+                        .padding(.trailing, 12)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    showWeigh = true
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                } label: {
+                    Image(systemName: "scalemass")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(soft)
+                        .padding(.trailing, 12)
+                }
+                .buttonStyle(.plain)
                 Button {
                     showSync = true
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -183,7 +264,7 @@ struct ContentView: View {
                 Text("\(count) x \(ex.reps)")
                     .font(.system(size: 11))
                     .foregroundStyle(soft)
-                TextField("lb", value: Binding(
+                TextField(unit, value: Binding(
                     get: { weights[lift] ?? 0 },
                     set: { weights[lift] = $0 }
                 ), format: .number)
@@ -239,8 +320,20 @@ struct ContentView: View {
                 }
             }
 
+            if let hint = plateHint(lift, barbell: ex.bar) {
+                Text(hint)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(soft)
+            }
+
+            if let warm = warmupHint(lift, barbell: ex.bar) {
+                Text(warm)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(soft.opacity(0.85))
+            }
+
             if (easyStreak[lift] ?? 0) >= 2 {
-                Text(ex.bar ? "easy twice, add five pounds." : "easy twice, up one notch.")
+                Text(ex.bar ? (kgMode ? "easy twice, add two and a half kilos." : "easy twice, add five pounds.") : "easy twice, up one notch.")
                     .font(.system(size: 11).italic())
                     .foregroundStyle(lav)
             }
@@ -267,6 +360,14 @@ struct ContentView: View {
                     }
                 }
                 .frame(height: 4)
+
+                if heartRate.bpm > 0 {
+                    Text("\(heartRate.bpm)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(holding ? lav : soft)
+                        .frame(minWidth: 28, alignment: .trailing)
+                }
             }
 
             Button {
@@ -291,8 +392,15 @@ struct ContentView: View {
         .background(.ultraThinMaterial)
     }
 
+    /// Past the timer but the heart hasn't come down yet: rest keeps going.
+    private var holding: Bool {
+        guard let end = restEnd else { return false }
+        return end.timeIntervalSinceNow <= 0 && heartRate.bpm > 120
+    }
+
     private var restLabel: String {
         guard let end = restEnd else { return "rest" }
+        if holding { return "hold" }
         let remaining = max(0, Int(end.timeIntervalSince(now).rounded()))
         return String(format: "%d:%02d", remaining / 60, remaining % 60)
     }
@@ -354,6 +462,24 @@ struct ContentView: View {
         }
         effort[lift] = word
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    private func unitToggle() {
+        kgMode.toggle()
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    private func pushWeighIn() {
+        guard let w = Double(weighIn), w > 0 else { return }
+        let log = SessionLog(
+            date: Plan.todayKey,
+            session: "Weigh-in",
+            minutes: 0,
+            recovery: recovery,
+            finishedAt: ISO8601DateFormatter().string(from: Date()),
+            sets: [SetLog(exercise: "Bodyweight", sets: 1, planned: 1, weight: w, effort: "good")]
+        )
+        Task { await sync.push(log) }
     }
 
     private func finish() {
