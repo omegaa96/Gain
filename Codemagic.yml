@@ -1,0 +1,38 @@
+# Codemagic build for Gain — the same steps as .github/workflows/build.yml, minus GitHub's runners.
+# Paste this as codemagic.yaml in the repo root (GitHub web UI: Add file → Create new file),
+# then in Codemagic add the app, pick "codemagic.yaml" as the configuration, and start a build.
+workflows:
+  gain-ios:
+    name: Gain (unsigned IPA)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        SCHEME: Gain
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate project
+        script: xcodegen generate
+      - name: Build (unsigned)
+        script: |
+          set -e
+          xcodebuild -project Gain.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package IPA
+        script: |
+          set -e
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Gain.app out/Payload/
+          cd out
+          zip -r ../Gain.ipa Payload
+    artifacts:
+      - Gain.ipa
