@@ -1,0 +1,257 @@
+import Foundation
+import SwiftUI
+import Security
+
+// MARK: - What a finished session looks like on disk
+
+struct SetLog: Codable {
+    var exercise: String
+    var sets: Int
+    var planned: Int
+    var weight: Double?
+    var effort: String?
+}
+
+struct SessionLog: Codable {
+    var date: String
+    var session: String
+    var minutes: Int
+    var recovery: String
+    var finishedAt: String
+    var sets: [SetLog]
+}
+
+// MARK: - Token in the keychain (never UserDefaults, never the repo)
+
+enum GainKeychain {
+    private static let service = "com.jeremias.gain.sync"
+    private static let account = "github-token"
+
+    static func save(_ token: String) {
+        let data = Data(token.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let attrs: [String: Any] = [kSecValueData as String: data]
+        if SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess {
+            SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+        } else {
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+
+    static func read() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var out: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,
+              let data = out as? Data,
+              let text = String(data: data, encoding: .utf8),
+              !text.isEmpty else { return nil }
+        return text
+    }
+
+    static func clear() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+}
+
+// MARK: - Sync
+
+final class GainSync: ObservableObject {
+    static let shared = GainSync()
+
+    let owner = "omegaa96"
+    let repo = "Gain"
+    let branch = "main"
+
+    @Published var status: String = UserDefaults.standard.string(forKey: "gainSyncStatus") ?? "not set up yet"
+
+    var hasToken: Bool { GainKeychain.read() != nil }
+
+    private var api: String { "https://api.github.com/repos/" + owner + "/" + repo + "/contents" }
+
+    private func request(_ url: String, method: String = "GET", body: Data? = nil) -> URLRequest {
+        var r = URLRequest(url: URL(string: url)!)
+        r.httpMethod = method
+        r.setValue("Bearer " + (GainKeychain.read() ?? ""), forHTTPHeaderField: "Authorization")
+        r.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        r.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+        r.setValue("Gain", forHTTPHeaderField: "User-Agent")
+        if let body {
+            r.httpBody = body
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return r
+    }
+
+    private func note(_ text: String) {
+        DispatchQueue.main.async {
+            self.status = text
+            UserDefaults.standard.set(text, forKey: "gainSyncStatus")
+        }
+    }
+
+    // A finished session goes up as one small file: sync/logs/2026-12-22-back-b.json
+    func push(_ log: SessionLog) async {
+        guard hasToken else {
+            note("no token yet")
+            return
+        }
+
+        let stamp = String(log.finishedAt.prefix(10))
+        let slug = log.session
+            .lowercased()
+            .replacingOccurrences(of: " / ", with: "-")
+            .replacingOccurrences(of: " ", with: "-")
+        let path = "sync/logs/" + stamp + "-" + slug + ".json"
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let json = try? encoder.encode(log) else {
+            note("could not encode the session")
+            return
+        }
+        let body: [String: Any] = [
+            "message": "session " + stamp + " " + log.session,
+            "content": json.base64EncodedString(),
+            "branch": branch
+        ]
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
+
+        do {
+            let (_, response) = try await URLSession.shared.data(for: request(api + "/" + path, method: "PUT", body: payload))
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            switch code {
+            case 200, 201:
+                note("sent " + stamp + " " + log.session)
+            case 401, 403:
+                note("token rejected")
+            case 422:
+                note("already sent for today")
+            default:
+                note("send failed, code " + String(code))
+            }
+        } catch {
+            note("offline, nothing sent")
+        }
+    }
+
+    // Plain check that the token works and the repo is reachable.
+    func test() async {
+        guard hasToken else {
+            note("no token yet")
+            return
+        }
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request(api))
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 200 {
+                let names = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+                let has = names?.contains { ($0["name"] as? String) == "Sources" } ?? false
+                note(has ? "connected, Gain repo found" : "connected, but that is not Gain")
+            } else {
+                note("check failed, code " + String(code))
+            }
+        } catch {
+            note("check failed, no network")
+        }
+    }
+}
+
+// MARK: - The little settings sheet
+
+struct SyncSheet: View {
+    @Binding var showing: Bool
+    @ObservedObject var sync = GainSync.shared
+    @State private var token: String = ""
+
+    private let paper = Color(red: 0.98, green: 0.973, blue: 1.0)
+    private let ink = Color(red: 0.17, green: 0.14, blue: 0.25)
+    private let lav = Color(red: 0.49, green: 0.36, blue: 0.94)
+    private let soft = Color(red: 0.61, green: 0.58, blue: 0.72)
+
+    var body: some View {
+        ZStack {
+            paper.ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 14) {
+                Text("SYNC")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.7)
+                    .foregroundStyle(lav)
+                Text("GitHub token")
+                    .font(.system(size: 26, weight: .semibold, design: .serif))
+                    .foregroundStyle(ink)
+                Text("Paste the token once. It lives in the phone's keychain, never in the repo.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(soft)
+
+                SecureField("github_pat_...", text: $token)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 13, design: .monospaced))
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).stroke(lav.opacity(0.3)))
+                    .foregroundStyle(ink)
+
+                HStack(spacing: 10) {
+                    Button {
+                        GainKeychain.save(token.trimmingCharacters(in: .whitespacesAndNewlines))
+                        Task { await sync.test() }
+                    } label: {
+                        Text("Save")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(RoundedRectangle(cornerRadius: 13).fill(lav))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        Task { await sync.test() }
+                    } label: {
+                        Text("Check")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(lav)
+                            .frame(width: 90, height: 44)
+                            .background(RoundedRectangle(cornerRadius: 13).stroke(lav.opacity(0.35)))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Text(sync.status)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(ink)
+
+                Spacer()
+
+                Button { showing = false } label: {
+                    Text("Done")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(soft)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(22)
+        }
+        .preferredColorScheme(.light)
+    }
+}
