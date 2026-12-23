@@ -30,7 +30,7 @@ enum Plan {
         Session(id: "cbA", title: "Chest / Back A", exercises: [
             Exercise(id: "bench", name: "Bench press", sets: 3, reps: 6, rest: 180, bar: true, alts: [
                 // Winter break: the rack is full of teenagers. The dumbbells are the first way out.
-                Alt(id: "dbpress", name: "Dumbbell bench press", bar: false, note: "dumbbells, flat bench"),
+                Alt(id: "dbpress", name: "Dumbbell bench press", bar: false, note: "dumbbells, flat bench, weight per hand"),
                 Alt(id: "chestpress", name: "Machine chest press", bar: false, note: "machine, seated"),
                 Alt(id: "pushup", name: "Push-up", bar: false, note: "bodyweight, feet up to make it harder")
             ]),
@@ -39,7 +39,7 @@ enum Plan {
                 Alt(id: "bandpull", name: "Band pull-down", bar: false, note: "band over something high")
             ]),
             Exercise(id: "crossover", name: "Cable crossover", sets: 2, reps: 12, rest: 75, bar: false, alts: [
-                Alt(id: "dbfly", name: "Dumbbell fly", bar: false, note: "dumbbells, flat bench"),
+                Alt(id: "dbfly", name: "Dumbbell fly", bar: false, note: "dumbbells, flat bench, weight per hand"),
                 Alt(id: "pecdeck", name: "Pec deck", bar: false, note: "machine")
             ]),
             Exercise(id: "csrow", name: "Chest-supported row", sets: 2, reps: 8, rest: 120, bar: false, alts: [
@@ -62,7 +62,7 @@ enum Plan {
                 Alt(id: "smithsquat", name: "Smith machine squat", bar: true, note: "bar is fixed, weight is the plates")
             ]),
             Exercise(id: "sldl", name: "Stiff-leg deadlift", sets: 2, reps: 8, rest: 150, bar: true, alts: [
-                Alt(id: "dbrdl", name: "Dumbbell stiff-leg deadlift", bar: false, note: "dumbbells, same hinge"),
+                Alt(id: "dbrdl", name: "Dumbbell stiff-leg deadlift", bar: false, note: "dumbbells, same hinge, weight per hand"),
                 Alt(id: "backext", name: "Back extension", bar: false, note: "bodyweight, add a plate when easy")
             ]),
             Exercise(id: "legcurl", name: "Leg curl", sets: 2, reps: 10, rest: 75, bar: false, alts: [
@@ -84,7 +84,7 @@ enum Plan {
         ]),
         Session(id: "saA", title: "Shoulders / Arms A", exercises: [
             Exercise(id: "ohp", name: "Overhead press", sets: 3, reps: 8, rest: 150, bar: true, alts: [
-                Alt(id: "dbpress", name: "Seated dumbbell press", bar: false, note: "dumbbells, back supported"),
+                Alt(id: "dbpress", name: "Seated dumbbell press", bar: false, note: "dumbbells, back supported, weight per hand"),
                 Alt(id: "machinepress", name: "Machine shoulder press", bar: false, note: "machine"),
                 Alt(id: "landmine", name: "Landmine press", bar: false, note: "bar in a corner, one arm")
             ]),
@@ -98,12 +98,12 @@ enum Plan {
                 Alt(id: "dbext", name: "Dumbbell overhead extension", bar: false, note: "one dumbbell, two hands")
             ]),
             Exercise(id: "lateral", name: "Cable lateral raise", sets: 3, reps: 15, rest: 60, bar: false, alts: [
-                Alt(id: "dblateral", name: "Dumbbell lateral raise", bar: false, note: "dumbbells, light"),
+                Alt(id: "dblateral", name: "Dumbbell lateral raise", bar: false, note: "dumbbells, light, weight per hand"),
                 Alt(id: "machinelateral", name: "Machine lateral raise", bar: false, note: "machine")
             ]),
             Exercise(id: "preacher", name: "Preacher curl", sets: 2, reps: 8, rest: 75, bar: true, alts: [
                 Alt(id: "machinecurl", name: "Machine curl", bar: false, note: "machine"),
-                Alt(id: "dbcurl", name: "Dumbbell curl", bar: false, note: "dumbbells, standing")
+                Alt(id: "dbcurl", name: "Dumbbell curl", bar: false, note: "dumbbells, standing, weight per hand")
             ]),
             Exercise(id: "hammer", name: "Hammer curl", sets: 2, reps: 10, rest: 75, bar: false, alts: [
                 Alt(id: "ropehammer", name: "Rope hammer curl", bar: false, note: "cable and rope"),
