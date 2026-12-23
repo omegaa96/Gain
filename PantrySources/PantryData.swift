@@ -106,6 +106,45 @@ enum PantrySeed {
             Ingredient(name: "Totino's pizza rolls", qty: 1, unit: "bag", aisle: "Frozen")
         ], steps: [
             "Air fryer, 400, eight minutes, don't crowd them."
+        ]),
+        // Four more, built only from what he already buys, so the kitchen search finds something
+        // on a night when the fridge is down to eggs and rice.
+        Recipe(id: "beefbowl", name: "Beef and rice bowl", serves: 1, ingredients: [
+            Ingredient(name: "Ground beef", qty: 250, unit: "g", aisle: "Meat"),
+            Ingredient(name: "Rice", qty: 120, unit: "g", aisle: "Dry goods"),
+            Ingredient(name: "Onion", qty: 1, unit: "each", aisle: "Produce"),
+            Ingredient(name: "Olive oil", qty: 1, unit: "tbsp", aisle: "Dry goods")
+        ], steps: [
+            "Beef into a hot pan, break it up, onion in when it's half browned.",
+            "Rice under it, salt and pepper, eat it out of the bowl."
+        ]),
+        Recipe(id: "shrimpbroc", name: "Shrimp and broccoli", serves: 1, ingredients: [
+            Ingredient(name: "Shrimp", qty: 200, unit: "g", aisle: "Meat"),
+            Ingredient(name: "Broccoli", qty: 150, unit: "g", aisle: "Produce"),
+            Ingredient(name: "Rice", qty: 100, unit: "g", aisle: "Dry goods"),
+            Ingredient(name: "Garlic", qty: 2, unit: "clove", aisle: "Produce"),
+            Ingredient(name: "Olive oil", qty: 1, unit: "tbsp", aisle: "Dry goods")
+        ], steps: [
+            "Rice on first. Broccoli in the pan with a splash of water, lid on, three minutes.",
+            "Garlic, then the shrimp, sixty seconds a side. Over the rice."
+        ]),
+        Recipe(id: "tilapiarice", name: "Tilapia and rice", serves: 1, ingredients: [
+            Ingredient(name: "Tilapia", qty: 200, unit: "g", aisle: "Meat"),
+            Ingredient(name: "Rice", qty: 120, unit: "g", aisle: "Dry goods"),
+            Ingredient(name: "Butter", qty: 1, unit: "tbsp", aisle: "Dairy"),
+            Ingredient(name: "Lemon", qty: 1, unit: "each", aisle: "Produce")
+        ], steps: [
+            "Fish patted dry, butter in the pan, three minutes a side.",
+            "Lemon over both, rice underneath."
+        ]),
+        Recipe(id: "friedrice", name: "Egg fried rice", serves: 1, ingredients: [
+            Ingredient(name: "Eggs", qty: 2, unit: "each", aisle: "Dairy"),
+            Ingredient(name: "Rice", qty: 150, unit: "g", aisle: "Dry goods"),
+            Ingredient(name: "Butter", qty: 1, unit: "tbsp", aisle: "Dairy"),
+            Ingredient(name: "Soy sauce", qty: 1, unit: "tbsp", aisle: "Dry goods")
+        ], steps: [
+            "Butter hot, eggs straight in, stir them hard until they're just set.",
+            "Rice in, soy over, keep it moving for two minutes."
         ])
     ]
 }

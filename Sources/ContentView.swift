@@ -17,6 +17,9 @@ struct ContentView: View {
     @State private var weights: [String: Double] = [:]
     @State private var effort: [String: String] = [:]
     @State private var easyStreak: [String: Int] = [:]
+    /// Today's swaps: exercise key -> the stand-in he picked instead.
+    @State private var swaps: [String: String] = [:]
+    @State private var swapTarget: Exercise? = nil
 
     @State private var restEnd: Date? = nil
     @State private var restTotal: Int = 1
@@ -48,7 +51,25 @@ struct ContentView: View {
     }
 
     private func tickKey(_ ex: Exercise) -> String { "\(Plan.todayKey)|\(session.id)|\(ex.id)" }
-    private func liftKey(_ ex: Exercise) -> String { "\(session.id)|\(ex.id)" }
+
+    /// A swap lasts the day: tomorrow he gets his programmed lift back.
+    private func swapKey(_ ex: Exercise) -> String { "\(Plan.todayKey)|\(session.id)|\(ex.id)" }
+
+    private func alt(_ ex: Exercise) -> Alt? {
+        guard let picked = swaps[swapKey(ex)] else { return nil }
+        return ex.alts.first { $0.id == picked }
+    }
+
+    /// What the row says: his lift, or the stand-in he swapped to.
+    private func shown(_ ex: Exercise) -> String { alt(ex)?.name ?? ex.name }
+
+    private func barbell(_ ex: Exercise) -> Bool { alt(ex)?.bar ?? ex.bar }
+
+    /// Weights live per movement, so a swap keeps its own number and his main lift keeps his.
+    private func liftKey(_ ex: Exercise) -> String {
+        guard let a = alt(ex) else { return "\(session.id)|\(ex.id)" }
+        return "\(session.id)|\(ex.id)|\(a.id)"
+    }
 
     private let lbPlates: [Double] = [45, 35, 25, 10, 5, 2.5]
     private let kgPlates: [Double] = [20, 15, 10, 5, 2.5, 1.25]
@@ -124,6 +145,21 @@ struct ContentView: View {
         } message: {
             Text("Sunday weigh-in, in pounds.")
         }
+        .confirmationDialog("Instead of the programmed lift",
+                            isPresented: Binding(get: { swapTarget != nil },
+                                                 set: { if !$0 { swapTarget = nil } }),
+                            titleVisibility: .visible,
+                            presenting: swapTarget) { ex in
+            ForEach(ex.alts) { a in
+                Button(a.name) { apply(ex, a) }
+            }
+            if alt(ex) != nil {
+                Button("Back to " + ex.name) { apply(ex, nil) }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: { ex in
+            Text(ex.alts.map { $0.name + " (" + $0.note + ")" }.joined(separator: "\n"))
+        }
         .onReceive(heart) { _ in
             now = Date()
             if let end = restEnd, end.timeIntervalSinceNow <= 0, !holding {
@@ -142,6 +178,7 @@ struct ContentView: View {
         .onChange(of: weights) { save() }
         .onChange(of: effort) { save() }
         .onChange(of: easyStreak) { save() }
+        .onChange(of: swaps) { save() }
     }
 
     private var header: some View {
@@ -252,14 +289,29 @@ struct ContentView: View {
         let done = ticks[key] ?? []
         let count = setsFor(ex, index: index)
         let lift = liftKey(ex)
+        let swapAlt = alt(ex)
         let hot = LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav],
                                  startPoint: .topLeading, endPoint: .bottomTrailing)
 
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(ex.name)
+            HStack(spacing: 6) {
+                Text(shown(ex))
                     .font(.system(size: 14.5))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(ink)
+                Button {
+                    swapTarget = ex
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                } label: {
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(swapAlt == nil ? soft.opacity(0.55) : lav)
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 3)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 Spacer()
                 Text("\(count) x \(ex.reps)")
                     .font(.system(size: 11))
@@ -320,20 +372,26 @@ struct ContentView: View {
                 }
             }
 
-            if let hint = plateHint(lift, barbell: ex.bar) {
+            if let s = swapAlt {
+                Text("instead of " + ex.name + " - " + s.note)
+                    .font(.system(size: 10.5).italic())
+                    .foregroundStyle(lav.opacity(0.9))
+            }
+
+            if let hint = plateHint(lift, barbell: barbell(ex)) {
                 Text(hint)
                     .font(.system(size: 10.5))
                     .foregroundStyle(soft)
             }
 
-            if let warm = warmupHint(lift, barbell: ex.bar) {
+            if let warm = warmupHint(lift, barbell: barbell(ex)) {
                 Text(warm)
                     .font(.system(size: 10.5))
                     .foregroundStyle(soft.opacity(0.85))
             }
 
             if (easyStreak[lift] ?? 0) >= 2 {
-                Text(ex.bar ? (kgMode ? "easy twice, add two and a half kilos." : "easy twice, add five pounds.") : "easy twice, up one notch.")
+                Text(barbell(ex) ? (kgMode ? "easy twice, add two and a half kilos." : "easy twice, add five pounds.") : "easy twice, up one notch.")
                     .font(.system(size: 11).italic())
                     .foregroundStyle(lav)
             }
@@ -464,6 +522,18 @@ struct ContentView: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
 
+    /// Pass nil to put the programmed lift back.
+    private func apply(_ ex: Exercise, _ a: Alt?) {
+        let key = swapKey(ex)
+        if let a = a {
+            swaps[key] = a.id
+        } else {
+            swaps.removeValue(forKey: key)
+        }
+        swapTarget = nil
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
     private func unitToggle() {
         kgMode.toggle()
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -491,7 +561,7 @@ struct ContentView: View {
             finishedAt: ISO8601DateFormatter().string(from: Date()),
             sets: visible.enumerated().map { index, ex in
                 SetLog(
-                    exercise: ex.name,
+                    exercise: shown(ex),
                     sets: (ticks[tickKey(ex)] ?? []).count,
                     planned: setsFor(ex, index: index),
                     weight: weights[liftKey(ex)],
@@ -513,6 +583,9 @@ struct ContentView: View {
         if let data = d.data(forKey: "weights"), let v = try? JSONDecoder().decode([String: Double].self, from: data) { weights = v }
         if let data = d.data(forKey: "effort"), let v = try? JSONDecoder().decode([String: String].self, from: data) { effort = v }
         if let data = d.data(forKey: "easyStreak"), let v = try? JSONDecoder().decode([String: Int].self, from: data) { easyStreak = v }
+        if let data = d.data(forKey: "swaps"), let v = try? JSONDecoder().decode([String: String].self, from: data) {
+            swaps = v.filter { $0.key.hasPrefix(Plan.todayKey + "|") }
+        }
     }
 
     private func save() {
@@ -521,5 +594,6 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(weights) { d.set(data, forKey: "weights") }
         if let data = try? JSONEncoder().encode(effort) { d.set(data, forKey: "effort") }
         if let data = try? JSONEncoder().encode(easyStreak) { d.set(data, forKey: "easyStreak") }
+        if let data = try? JSONEncoder().encode(swaps) { d.set(data, forKey: "swaps") }
     }
 }

@@ -2,11 +2,19 @@ import SwiftUI
 import UIKit
 
 struct PantryView: View {
+    /// 0 recipes, 1 the kitchen, 2 the list, 3 in the aisle.
     @State private var mode = 0
     @State private var chosen: Set<String> = []
     @State private var got: Set<String> = []
     @State private var extra: [Ingredient] = []
     @State private var newItem = ""
+
+    /// What's actually in the kitchen right now, lowercased so "Eggs" and "eggs" are one thing.
+    @State private var inHand: Set<String> = []
+    @State private var handExtra: [String] = []
+    @State private var newHand = ""
+    @State private var openRecipe: String? = nil
+
     @State private var now = Date()
 
     private let paper = Color(red: 0.98, green: 0.973, blue: 1.0)
@@ -31,6 +39,41 @@ struct PantryView: View {
 
     private var ticked: Int { allItems.filter { got.contains($0.id) }.count }
 
+    /// Every ingredient the app knows about, once, plus anything he typed in himself.
+    private var pantryNames: [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for ing in PantrySeed.recipes.flatMap({ $0.ingredients }) {
+            if seen.insert(ing.name.lowercased()).inserted { out.append(ing.name) }
+        }
+        for name in handExtra {
+            if seen.insert(name.lowercased()).inserted { out.append(name) }
+        }
+        return out.sorted { $0.lowercased() < $1.lowercased() }
+    }
+
+    private struct Hit: Identifiable {
+        let recipe: Recipe
+        let missing: [String]
+        let have: Int
+        var id: String { recipe.id }
+    }
+
+    /// What he can make now, or nearly: ranked by how few things are missing.
+    private var hits: [Hit] {
+        PantrySeed.recipes.compactMap { recipe in
+            let names = recipe.ingredients.map { $0.name }
+            let missing = names.filter { !inHand.contains($0.lowercased()) }
+            let have = names.count - missing.count
+            guard have > 0 else { return nil }
+            return Hit(recipe: recipe, missing: missing, have: have)
+        }
+        .sorted { a, b in
+            if a.missing.count != b.missing.count { return a.missing.count < b.missing.count }
+            return a.recipe.name < b.recipe.name
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -38,12 +81,19 @@ struct PantryView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Picker("", selection: $mode) {
                         Text("Recipes").tag(0)
-                        Text("List").tag(1)
-                        Text("Shop").tag(2)
+                        Text("Kitchen").tag(1)
+                        Text("List").tag(2)
+                        Text("Shop").tag(3)
                     }
                     .pickerStyle(.segmented)
 
-                    if mode == 0 { recipesPage } else { listPage(shop: mode == 2) }
+                    if mode == 0 {
+                        recipesPage
+                    } else if mode == 1 {
+                        kitchenPage
+                    } else {
+                        listPage(shop: mode == 3)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
@@ -56,6 +106,8 @@ struct PantryView: View {
         .onChange(of: chosen) { save() }
         .onChange(of: got) { save() }
         .onChange(of: extra) { save() }
+        .onChange(of: inHand) { save() }
+        .onChange(of: handExtra) { save() }
     }
 
     private var header: some View {
@@ -66,7 +118,7 @@ struct PantryView: View {
                     .tracking(1.7)
                     .foregroundStyle(lav)
                 Spacer()
-                if mode > 0 {
+                if mode > 1 {
                     Button {
                         copyList()
                     } label: {
@@ -94,8 +146,9 @@ struct PantryView: View {
 
     private var title: String {
         switch mode {
-        case 1: return "The list"
-        case 2: return ticked == allItems.count && !allItems.isEmpty ? "That's the shop" : "In the aisle"
+        case 1: return hits.contains { $0.missing.isEmpty } ? "You can cook" : "What's in the kitchen"
+        case 2: return "The list"
+        case 3: return ticked == allItems.count && !allItems.isEmpty ? "That's the shop" : "In the aisle"
         default: return "What's cooking"
         }
     }
@@ -103,9 +156,14 @@ struct PantryView: View {
     private var subtitle: String {
         switch mode {
         case 1:
+            if inHand.isEmpty { return "Tick what you've got, I'll match it." }
+            let ready = hits.filter { $0.missing.isEmpty }.count
+            if ready > 0 { return "\(ready) ready to cook, \(hits.count) if you shop." }
+            return "\(hits.count) close - nothing quite whole."
+        case 2:
             if picked.isEmpty { return "Pick some recipes first." }
             return "\(allItems.count) things, \(picked.count) recipes, one trip."
-        case 2:
+        case 3:
             if allItems.isEmpty { return "Nothing on it yet." }
             return "\(ticked) of \(allItems.count) in the cart."
         default:
@@ -155,6 +213,153 @@ struct PantryView: View {
             }
         }
         .padding(.leading, 2)
+    }
+
+    private var kitchenPage: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)],
+                      alignment: .leading, spacing: 8) {
+                ForEach(pantryNames, id: \.self) { name in
+                    chip(name)
+                }
+            }
+
+            addHandRow
+
+            if !hits.isEmpty {
+                Text("WHAT FITS")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .tracking(1.4)
+                    .foregroundStyle(lav)
+                    .padding(.top, 4)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(hits) { hit in
+                        hitRow(hit)
+                        if hit.id != hits.last?.id {
+                            Divider().overlay(lav.opacity(0.10))
+                        }
+                    }
+                }
+            } else if !inHand.isEmpty {
+                Text("Nothing matches yet. Tick a bit more, or add something you've got.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(soft)
+                    .padding(.top, 6)
+            }
+
+            if !inHand.isEmpty {
+                Button {
+                    inHand.removeAll()
+                    UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                } label: {
+                    Text("clear the kitchen")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(lav)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            }
+        }
+    }
+
+    private func chip(_ name: String) -> some View {
+        let on = inHand.contains(name.lowercased())
+        return Button {
+            toggleHand(name)
+        } label: {
+            Text(name)
+                .font(.system(size: 12.5, weight: on ? .semibold : .regular))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
+                .frame(height: 34)
+                .frame(maxWidth: .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 11)
+                        .fill(on ? AnyShapeStyle(hot) : AnyShapeStyle(lav.opacity(0.05)))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11)
+                        .stroke(on ? Color.clear : lav.opacity(0.22), lineWidth: 1)
+                )
+                .foregroundStyle(on ? .white : ink)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func hitRow(_ hit: Hit) -> some View {
+        let open = openRecipe == hit.id
+        return VStack(alignment: .leading, spacing: 6) {
+            Button {
+                openRecipe = open ? nil : hit.id
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(hit.recipe.name)
+                            .font(.system(size: 15))
+                            .foregroundStyle(ink)
+                        Text(hit.missing.isEmpty
+                             ? "everything's here"
+                             : "need " + hit.missing.map { $0.lowercased() }.joined(separator: ", "))
+                            .font(.system(size: 11))
+                            .foregroundStyle(hit.missing.isEmpty ? lav : soft)
+                            .lineLimit(2)
+                    }
+                    Spacer()
+                    Text("\(hit.have)/\(hit.recipe.ingredients.count)")
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(hit.missing.isEmpty ? lav : soft)
+                }
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if open {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(hit.recipe.ingredients.map { $0.name + " " + $0.label }.joined(separator: "  -  "))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(soft)
+                    ForEach(hit.recipe.steps, id: \.self) { step in
+                        Text(step)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(ink)
+                    }
+                    Button {
+                        toggleChoiceFromKitchen(hit.recipe)
+                    } label: {
+                        Text(chosen.contains(hit.recipe.id) ? "on the list" : "add it to the list")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(lav)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 2)
+                }
+                .padding(.bottom, 10)
+            }
+        }
+    }
+
+    private var addHandRow: some View {
+        HStack(spacing: 8) {
+            TextField("something else you've got", text: $newHand)
+                .font(.system(size: 13))
+                .submitLabel(.done)
+                .onSubmit { addHand() }
+            Button {
+                addHand()
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(lav)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 10)
+        .overlay(Rectangle().fill(lav.opacity(0.14)).frame(height: 1), alignment: .bottom)
     }
 
     private func listPage(shop: Bool) -> some View {
@@ -266,6 +471,25 @@ struct PantryView: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
 
+    private func addHand() {
+        let name = newHand.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        handExtra.append(name)
+        inHand.insert(name.lowercased())
+        newHand = ""
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    private func toggleHand(_ name: String) {
+        let key = name.lowercased()
+        if inHand.contains(key) {
+            inHand.remove(key)
+        } else {
+            inHand.insert(key)
+        }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
     private func toggleChoice(_ recipe: Recipe) {
         if chosen.contains(recipe.id) {
             chosen.remove(recipe.id)
@@ -273,6 +497,10 @@ struct PantryView: View {
             chosen.insert(recipe.id)
         }
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+
+    private func toggleChoiceFromKitchen(_ recipe: Recipe) {
+        toggleChoice(recipe)
     }
 
     private func toggleGot(_ item: Ingredient) {
@@ -300,6 +528,8 @@ struct PantryView: View {
         if let v = d.array(forKey: "chosen") as? [String] { chosen = Set(v) }
         if let v = d.array(forKey: "got") as? [String] { got = Set(v) }
         if let data = d.data(forKey: "extra"), let v = try? JSONDecoder().decode([Ingredient].self, from: data) { extra = v }
+        if let v = d.array(forKey: "inHand") as? [String] { inHand = Set(v) }
+        if let v = d.array(forKey: "handExtra") as? [String] { handExtra = v }
     }
 
     private func save() {
@@ -307,5 +537,7 @@ struct PantryView: View {
         d.set(Array(chosen), forKey: "chosen")
         d.set(Array(got), forKey: "got")
         if let data = try? JSONEncoder().encode(extra) { d.set(data, forKey: "extra") }
+        d.set(Array(inHand), forKey: "inHand")
+        d.set(handExtra, forKey: "handExtra")
     }
 }
