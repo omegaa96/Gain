@@ -29,7 +29,8 @@ enum Plan {
     static let sessions: [Session] = [
         Session(id: "cbA", title: "Chest / Back A", exercises: [
             Exercise(id: "bench", name: "Bench press", sets: 3, reps: 6, rest: 180, bar: true, alts: [
-                // Winter break: the rack is full of teenagers. The dumbbells are the first way out.
+                // Winter break: the rack is full of teenagers. He's on the Smith machine anyway.
+                Alt(id: "smithbench", name: "Smith machine bench press", bar: false, note: "plates only, 25 per side"),
                 Alt(id: "dbpress", name: "Dumbbell bench press", bar: false, note: "dumbbells, flat bench, weight per hand"),
                 Alt(id: "chestpress", name: "Machine chest press", bar: false, note: "machine, seated"),
                 Alt(id: "pushup", name: "Push-up", bar: false, note: "bodyweight, feet up to make it harder")
@@ -59,7 +60,7 @@ enum Plan {
             Exercise(id: "squat", name: "Back squat", sets: 2, reps: 6, rest: 180, bar: true, alts: [
                 Alt(id: "legpress", name: "Leg press", bar: false, note: "machine, plates count as weight"),
                 Alt(id: "goblet", name: "Goblet squat", bar: false, note: "one dumbbell at the chest"),
-                Alt(id: "smithsquat", name: "Smith machine squat", bar: true, note: "bar is fixed, weight is the plates")
+                Alt(id: "smithsquat", name: "Smith machine squat", bar: false, note: "plates only, weight per side")
             ]),
             Exercise(id: "sldl", name: "Stiff-leg deadlift", sets: 2, reps: 8, rest: 150, bar: true, alts: [
                 Alt(id: "dbrdl", name: "Dumbbell stiff-leg deadlift", bar: false, note: "dumbbells, same hinge, weight per hand"),

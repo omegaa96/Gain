@@ -19,6 +19,9 @@ struct ContentView: View {
     @State private var easyStreak: [String: Int] = [:]
     /// Today's swaps: exercise key -> the stand-in he picked instead.
     @State private var swaps: [String: String] = [:]
+    /// The stand-in he's sticking with, by session|exercise. He benches on the Smith machine now,
+    /// so a swap should survive the night instead of asking again every session.
+    @State private var kept: [String: String] = [:]
     @State private var swapTarget: Exercise? = nil
 
     @State private var restEnd: Date? = nil
@@ -52,8 +55,11 @@ struct ContentView: View {
 
     private func tickKey(_ ex: Exercise) -> String { "\(Plan.todayKey)|\(session.id)|\(ex.id)" }
 
-    /// A swap lasts the day: tomorrow he gets his programmed lift back.
+    /// Today's row for this lift. The pick behind it is kept until he switches back.
     private func swapKey(_ ex: Exercise) -> String { "\(Plan.todayKey)|\(session.id)|\(ex.id)" }
+
+    /// Same pair without the date - that is the one he keeps.
+    private func keepKey(_ ex: Exercise) -> String { "\(session.id)|\(ex.id)" }
 
     private func alt(_ ex: Exercise) -> Alt? {
         guard let picked = swaps[swapKey(ex)] else { return nil }
@@ -158,7 +164,7 @@ struct ContentView: View {
             }
             Button("Cancel", role: .cancel) { }
         } message: { ex in
-            Text(ex.alts.map { $0.name + " (" + $0.note + ")" }.joined(separator: "\n"))
+            Text(ex.alts.map { $0.name + " (" + $0.note + ")" }.joined(separator: "\n") + "\n\nYour pick stays until you switch back.")
         }
         .onReceive(heart) { _ in
             now = Date()
@@ -529,10 +535,13 @@ struct ContentView: View {
     /// Pass nil to put the programmed lift back.
     private func apply(_ ex: Exercise, _ a: Alt?) {
         let key = swapKey(ex)
+        let base = keepKey(ex)
         if let a = a {
             swaps[key] = a.id
+            kept[base] = a.id
         } else {
             swaps.removeValue(forKey: key)
+            kept.removeValue(forKey: base)
         }
         swapTarget = nil
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -590,6 +599,12 @@ struct ContentView: View {
         if let data = d.data(forKey: "swaps"), let v = try? JSONDecoder().decode([String: String].self, from: data) {
             swaps = v.filter { $0.key.hasPrefix(Plan.todayKey + "|") }
         }
+        if let data = d.data(forKey: "kept"), let v = try? JSONDecoder().decode([String: String].self, from: data) {
+            kept = v
+            for (base, altId) in v {
+                swaps[Plan.todayKey + "|" + base] = altId
+            }
+        }
     }
 
     private func save() {
@@ -599,5 +614,6 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(effort) { d.set(data, forKey: "effort") }
         if let data = try? JSONEncoder().encode(easyStreak) { d.set(data, forKey: "easyStreak") }
         if let data = try? JSONEncoder().encode(swaps) { d.set(data, forKey: "swaps") }
+        if let data = try? JSONEncoder().encode(kept) { d.set(data, forKey: "kept") }
     }
 }
