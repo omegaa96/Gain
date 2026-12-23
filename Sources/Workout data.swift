@@ -29,7 +29,8 @@ enum Plan {
     static let sessions: [Session] = [
         Session(id: "cbA", title: "Chest / Back A", exercises: [
             Exercise(id: "bench", name: "Bench press", sets: 3, reps: 6, rest: 180, bar: true, alts: [
-                // Winter break: the rack is full of teenagers. He's on the Smith machine anyway.
+                // No spotter. Pins in the squat rack are the honest answer; the Smith is the busy-day one.
+                Alt(id: "rackbench", name: "Bench in the squat rack", bar: true, note: "same bar, pins at chest height, no spotter"),
                 Alt(id: "smithbench", name: "Smith machine bench press", bar: false, note: "plates only, 25 per side"),
                 Alt(id: "dbpress", name: "Dumbbell bench press", bar: false, note: "dumbbells, flat bench, weight per hand"),
                 Alt(id: "chestpress", name: "Machine chest press", bar: false, note: "machine, seated"),
