@@ -29,6 +29,7 @@ enum Plan {
     static let sessions: [Session] = [
         Session(id: "cbA", title: "Chest / Back A", exercises: [
             Exercise(id: "bench", name: "Bench press", sets: 3, reps: 6, rest: 180, bar: true, alts: [
+                // Winter break: the rack is full of teenagers. The dumbbells are the first way out.
                 Alt(id: "dbpress", name: "Dumbbell bench press", bar: false, note: "dumbbells, flat bench"),
                 Alt(id: "chestpress", name: "Machine chest press", bar: false, note: "machine, seated"),
                 Alt(id: "pushup", name: "Push-up", bar: false, note: "bodyweight, feet up to make it harder")

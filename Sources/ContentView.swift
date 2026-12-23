@@ -376,6 +376,10 @@ struct ContentView: View {
                 Text("instead of " + ex.name + " - " + s.note)
                     .font(.system(size: 10.5).italic())
                     .foregroundStyle(lav.opacity(0.9))
+            } else if barbell(ex) {
+                Text("rack taken? tap the arrows")
+                    .font(.system(size: 10.5).italic())
+                    .foregroundStyle(soft.opacity(0.85))
             }
 
             if let hint = plateHint(lift, barbell: barbell(ex)) {
