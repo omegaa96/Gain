@@ -27,6 +27,9 @@ struct ContentView: View {
     /// so a swap should survive the night instead of asking again every session.
     @State private var kept: [String: String] = [:]
     @State private var swapTarget: Exercise? = nil
+    /// What actually happened the last time he finished this lift, so the number and
+    /// the verdict sit on the row instead of in a log he has to go digging through.
+    @State private var lastDone: [String: LastTime] = [:]
 
     @State private var restEnd: Date? = nil
     @State private var restTotal: Int = 1
@@ -155,6 +158,33 @@ struct ContentView: View {
             return "\(fmt(rounded)) x \(reps[i])"
         }
         return "warm up: " + sets.joined(separator: ", ") + " " + unit
+    }
+
+    /// The smallest step worth making, in whatever unit the app is sitting in.
+    private func jump(_ barbell: Bool) -> String {
+        if barbell { return kgMode ? "two and a half kilos" : "five pounds" }
+        return "one pin"
+    }
+
+    /// 2026-12-22 reads as 12/22 on a row that is already crowded.
+    private func shortDate(_ iso: String) -> String {
+        let parts = iso.split(separator: "-")
+        guard parts.count == 3 else { return iso }
+        return "\(parts[1])/\(parts[2])"
+    }
+
+    /// Last session's numbers, plus the one word of direction this lift needs.
+    private func lastTimeLine(_ ex: Exercise) -> String? {
+        guard let lt = lastDone[liftKey(ex)], lt.sets > 0 else { return nil }
+        var head = "last \(shortDate(lt.date)): \(fmt(lt.weight)) \(lt.unit), \(lt.sets) of \(lt.planned)"
+        if !lt.effort.isEmpty { head += " " + lt.effort }
+        if lt.sets < lt.planned {
+            return head + " - same weight, finish all \(lt.planned)"
+        }
+        if lt.effort == "hard" {
+            return head + " - same weight again"
+        }
+        return head + " - " + jump(barbell(ex)) + " more"
     }
 
     var body: some View {
@@ -481,6 +511,12 @@ struct ContentView: View {
                     .foregroundStyle(soft.opacity(0.85))
             }
 
+            if let last = lastTimeLine(ex) {
+                Text(last)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(lav.opacity(0.9))
+            }
+
             if (easyStreak[lift] ?? 0) >= 2 {
                 Text(barbell(ex) ? (kgMode ? "easy twice, add two and a half kilos." : "easy twice, add five pounds.") : "easy twice, up one notch.")
                     .font(.system(size: 11).italic())
@@ -654,6 +690,22 @@ struct ContentView: View {
             }
         }
         setW = movedSets
+        // The "last time" line has to move too, or a stored 25 kg shows up as 25 lb.
+        var movedLast: [String: LastTime] = [:]
+        for (key, lt) in lastDone {
+            var copy = lt
+            if lt.weight > 0 {
+                if kgMode {
+                    copy.weight = max(5, (lt.weight * 2.2046226 / 5).rounded() * 5)
+                    copy.unit = "lb"
+                } else {
+                    copy.weight = max(2.5, (lt.weight / 2.2046226 / 2.5).rounded() * 2.5)
+                    copy.unit = "kg"
+                }
+            }
+            movedLast[key] = copy
+        }
+        lastDone = movedLast
         kgMode.toggle()
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
@@ -694,6 +746,24 @@ struct ContentView: View {
         )
         Task { await sync.push(log) }
 
+        // Keep what he actually did per lift, so next session opens with the number
+        // and the call already on the row instead of him reconstructing it from memory.
+        for (index, ex) in visible.enumerated() {
+            let lift = liftKey(ex)
+            let ticked = (ticks[tickKey(ex)] ?? []).sorted()
+            guard !ticked.isEmpty else { continue }
+            lastDone[lift] = LastTime(
+                date: Plan.todayKey,
+                weight: topWeight(lift),
+                unit: kgMode ? "kg" : "lb",
+                sets: ticked.count,
+                planned: setsFor(ex, index: index),
+                effort: effort[lift] ?? ""
+            )
+        }
+        effort = [:]
+        save()
+
         rotation = (rotation + 1) % Plan.sessions.count
         restEnd = nil
         RestAlerts.shared.cancel()
@@ -707,6 +777,7 @@ struct ContentView: View {
         if let data = d.data(forKey: "weights"), let v = try? JSONDecoder().decode([String: Double].self, from: data) { weights = v }
         if let data = d.data(forKey: "setWeights"), let v = try? JSONDecoder().decode([String: Double].self, from: data) { setW = v }
         if let data = d.data(forKey: "effort"), let v = try? JSONDecoder().decode([String: String].self, from: data) { effort = v }
+        if let data = d.data(forKey: "lastDone"), let v = try? JSONDecoder().decode([String: LastTime].self, from: data) { lastDone = v }
         if let data = d.data(forKey: "easyStreak"), let v = try? JSONDecoder().decode([String: Int].self, from: data) { easyStreak = v }
         if let data = d.data(forKey: "swaps"), let v = try? JSONDecoder().decode([String: String].self, from: data) {
             swaps = v.filter { $0.key.hasPrefix(Plan.todayKey + "|") }
@@ -728,5 +799,16 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(easyStreak) { d.set(data, forKey: "easyStreak") }
         if let data = try? JSONEncoder().encode(swaps) { d.set(data, forKey: "swaps") }
         if let data = try? JSONEncoder().encode(kept) { d.set(data, forKey: "kept") }
+        if let data = try? JSONEncoder().encode(lastDone) { d.set(data, forKey: "lastDone") }
     }
+}
+
+/// One lift, one session, kept on the phone so the next session can read it back.
+struct LastTime: Codable {
+    var date: String
+    var weight: Double
+    var unit: String
+    var sets: Int
+    var planned: Int
+    var effort: String
 }
