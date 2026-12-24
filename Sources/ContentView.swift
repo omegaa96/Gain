@@ -6,7 +6,7 @@ struct ContentView: View {
     @AppStorage("rotation") private var rotation = 0
     @AppStorage("recovery") private var recovery = "green"
     @AppStorage("minutes") private var minutes = 60
-    @AppStorage("kgMode") private var kgMode = false
+    @AppStorage("kgMode") private var kgMode = true
     @FocusState private var typing: String?
     @AppStorage("weighIn") private var weighIn = ""
     @State private var showWeigh = false
@@ -16,6 +16,9 @@ struct ContentView: View {
 
     @State private var ticks: [String: [Int]] = [:]
     @State private var weights: [String: Double] = [:]
+    /// A different number per set, for the days the weight moves between them.
+    /// Keyed "lift#set", so his main lift and a stand-in each keep their own.
+    @State private var setW: [String: Double] = [:]
     @State private var effort: [String: String] = [:]
     @State private var easyStreak: [String: Int] = [:]
     /// Today's swaps: exercise key -> the stand-in he picked instead.
@@ -83,6 +86,30 @@ struct ContentView: View {
         return "\(session.id)|\(ex.id)|\(a.id)"
     }
 
+    /// A set with nothing typed falls back to the set before it, then to the working weight.
+    private func weightFor(_ lift: String, _ setIndex: Int) -> Double {
+        if let v = setW["\(lift)#\(setIndex)"] { return v }
+        if setIndex > 0, let prev = setW["\(lift)#\(setIndex - 1)"] { return prev }
+        return weights[lift] ?? 0
+    }
+
+    private func setWeight(_ lift: String, _ setIndex: Int, _ value: Double) {
+        setW["\(lift)#\(setIndex)"] = value
+        if setIndex == 0 {
+            weights[lift] = value
+        }
+        easyStreak[lift] = 0
+    }
+
+    /// The heaviest number on the card - what the plates and the log should follow.
+    private func topWeight(_ lift: String) -> Double {
+        var best = weights[lift] ?? 0
+        for s in 0..<8 {
+            if let v = setW["\(lift)#\(s)"], v > best { best = v }
+        }
+        return best
+    }
+
     private let lbPlates: [Double] = [45, 35, 25, 10, 5, 2.5]
     private let kgPlates: [Double] = [20, 15, 10, 5, 2.5, 1.25]
 
@@ -98,7 +125,7 @@ struct ContentView: View {
     /// What to hang on each end of the bar, from the weight already typed in.
     private func plateHint(_ lift: String, barbell: Bool) -> String? {
         guard barbell else { return nil }
-        let total = weights[lift] ?? 0
+        let total = topWeight(lift)
         guard total > barWeight + 0.01 else { return nil }
         var rest = (total - barWeight) / 2
         var out: [Double] = []
@@ -143,10 +170,19 @@ struct ContentView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.immediately)
         }
         .background(paper.ignoresSafeArea())
         .preferredColorScheme(.light)
         .safeAreaInset(edge: .bottom) { footer }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("done") { typing = nil }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(lav)
+            }
+        }
         .overlay { if showDone { donePanel } }
         .sheet(isPresented: $showSync) { SyncSheet(showing: $showSync) }
         .alert("Weigh-in", isPresented: $showWeigh) {
@@ -348,39 +384,57 @@ struct ContentView: View {
                 Text("\(count) x \(ex.reps)")
                     .font(.system(size: 11))
                     .foregroundStyle(soft)
-                TextField(unit, value: Binding(
-                    get: { weights[lift] ?? 0 },
-                    set: { weights[lift] = $0 }
-                ), format: .number)
-                .keyboardType(.decimalPad)
-                .focused($typing, equals: lift)
-                .multilineTextAlignment(.trailing)
-                .font(.system(size: 13))
-                .frame(width: 52)
-                .foregroundStyle(ink)
+            }
+
+            VStack(spacing: 5) {
+                ForEach(0..<count, id: \.self) { s in
+                    HStack(spacing: 8) {
+                        Text("set \(s + 1)")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(done.contains(s) ? lav : soft.opacity(0.9))
+                            .frame(width: 38, alignment: .leading)
+                        TextField(unit, value: Binding(
+                            get: { weightFor(lift, s) },
+                            set: { setWeight(lift, s, $0) }
+                        ), format: .number)
+                        .keyboardType(.decimalPad)
+                        .focused($typing, equals: "\(lift)#\(s)")
+                        .multilineTextAlignment(.trailing)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(ink)
+                        .frame(width: 54)
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(done.contains(s) ? lav.opacity(0.10) : lav.opacity(0.04))
+                        )
+                        Text(unit)
+                            .font(.system(size: 10))
+                            .foregroundStyle(soft.opacity(0.85))
+                        Spacer(minLength: 0)
+                        Button {
+                            toggle(key, s, rest: ex.rest + extraRest, lift: shown(ex))
+                        } label: {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(done.contains(s) ? AnyShapeStyle(hot) : AnyShapeStyle(Color.clear))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(done.contains(s) ? Color.clear : lav.opacity(0.40), lineWidth: 1.5)
+                                )
+                                .overlay(
+                                    Text(done.contains(s) ? "done" : "\(s + 1)")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(done.contains(s) ? .white : lav.opacity(0.65))
+                                )
+                                .frame(width: 34, height: 28)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
 
             HStack(spacing: 6) {
-                ForEach(0..<count, id: \.self) { s in
-                    Button {
-                        toggle(key, s, rest: ex.rest + extraRest, lift: shown(ex))
-                    } label: {
-                        RoundedRectangle(cornerRadius: 7)
-                            .fill(done.contains(s) ? AnyShapeStyle(hot) : AnyShapeStyle(Color.clear))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 7)
-                                    .stroke(done.contains(s) ? Color.clear : lav.opacity(0.40), lineWidth: 1.5)
-                            )
-                            .overlay(
-                                Text(done.contains(s) ? "done" : "")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.white)
-                            )
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.plain)
-                }
-
                 Spacer()
 
                 ForEach(["easy", "good", "hard"], id: \.self) { word in
@@ -536,6 +590,7 @@ struct ContentView: View {
             list.removeAll { $0 == setIndex }
         } else {
             list.append(setIndex)
+            typing = nil
             restTotal = rest
             let end = Date().addingTimeInterval(Double(rest))
             restEnd = end
@@ -589,6 +644,16 @@ struct ContentView: View {
             }
         }
         weights = moved
+        var movedSets: [String: Double] = [:]
+        for (key, value) in setW {
+            guard value > 0 else { continue }
+            if kgMode {
+                movedSets[key] = max(5, (value * 2.2046226 / 5).rounded() * 5)
+            } else {
+                movedSets[key] = max(2.5, (value / 2.2046226 / 2.5).rounded() * 2.5)
+            }
+        }
+        setW = movedSets
         kgMode.toggle()
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
@@ -618,7 +683,7 @@ struct ContentView: View {
                     exercise: shown(ex),
                     sets: (ticks[tickKey(ex)] ?? []).count,
                     planned: setsFor(ex, index: index),
-                    weight: weights[liftKey(ex)],
+                    weight: topWeight(liftKey(ex)),
                     effort: effort[liftKey(ex)]
                 )
             }
@@ -636,6 +701,7 @@ struct ContentView: View {
         let d = UserDefaults.standard
         if let data = d.data(forKey: "ticks"), let v = try? JSONDecoder().decode([String: [Int]].self, from: data) { ticks = v }
         if let data = d.data(forKey: "weights"), let v = try? JSONDecoder().decode([String: Double].self, from: data) { weights = v }
+        if let data = d.data(forKey: "setWeights"), let v = try? JSONDecoder().decode([String: Double].self, from: data) { setW = v }
         if let data = d.data(forKey: "effort"), let v = try? JSONDecoder().decode([String: String].self, from: data) { effort = v }
         if let data = d.data(forKey: "easyStreak"), let v = try? JSONDecoder().decode([String: Int].self, from: data) { easyStreak = v }
         if let data = d.data(forKey: "swaps"), let v = try? JSONDecoder().decode([String: String].self, from: data) {
@@ -653,6 +719,7 @@ struct ContentView: View {
         let d = UserDefaults.standard
         if let data = try? JSONEncoder().encode(ticks) { d.set(data, forKey: "ticks") }
         if let data = try? JSONEncoder().encode(weights) { d.set(data, forKey: "weights") }
+        if let data = try? JSONEncoder().encode(setW) { d.set(data, forKey: "setWeights") }
         if let data = try? JSONEncoder().encode(effort) { d.set(data, forKey: "effort") }
         if let data = try? JSONEncoder().encode(easyStreak) { d.set(data, forKey: "easyStreak") }
         if let data = try? JSONEncoder().encode(swaps) { d.set(data, forKey: "swaps") }
