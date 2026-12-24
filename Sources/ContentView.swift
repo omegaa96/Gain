@@ -6,7 +6,8 @@ struct ContentView: View {
     @AppStorage("rotation") private var rotation = 0
     @AppStorage("recovery") private var recovery = "green"
     @AppStorage("minutes") private var minutes = 60
-    @AppStorage("kgMode") private var kgMode = true
+    @AppStorage("kgMode") private var kgMode = false
+    @FocusState private var typing: String?
     @AppStorage("weighIn") private var weighIn = ""
     @State private var showWeigh = false
 
@@ -36,6 +37,11 @@ struct ContentView: View {
     private let ink = Color(red: 0.17, green: 0.14, blue: 0.25)
     private let lav = Color(red: 0.49, green: 0.36, blue: 0.94)
     private let soft = Color(red: 0.61, green: 0.58, blue: 0.72)
+
+    private var hotGrad: LinearGradient {
+        LinearGradient(colors: [Color(red: 0.79, green: 0.72, blue: 1.0), lav],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
 
     private var session: Session { Plan.sessions[rotation % Plan.sessions.count] }
 
@@ -105,7 +111,7 @@ struct ContentView: View {
         guard !out.isEmpty else { return nil }
         let shown = out.map(fmt).joined(separator: " + ")
         if rest > 0.05 { return "each side: \(shown)  (\(fmt(rest)) \(unit) short)" }
-        return "each side: \(shown)"
+        return "each side: \(shown) \(unit)"
     }
 
     /// Three warm-up sets: half, about seventy percent, then a single near the working weight.
@@ -121,7 +127,7 @@ struct ContentView: View {
             let rounded = (raw / step).rounded() * step
             return "\(fmt(rounded)) x \(reps[i])"
         }
-        return "warm up: " + sets.joined(separator: ", ")
+        return "warm up: " + sets.joined(separator: ", ") + " " + unit
     }
 
     var body: some View {
@@ -168,14 +174,19 @@ struct ContentView: View {
         }
         .onReceive(heart) { _ in
             now = Date()
-            if let end = restEnd, end.timeIntervalSinceNow <= 0, !holding {
-                restEnd = nil
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                AudioServicesPlaySystemSound(1007)
+            if let end = restEnd, end.timeIntervalSinceNow <= 0 {
+                if holding {
+                    // Still above 120: keep the bar up and take the alert back.
+                    RestAlerts.shared.cancel()
+                } else {
+                    restEnd = nil
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
             }
         }
         .onAppear {
             load()
+            RestAlerts.shared.ask()
             HeartReader.shared.start()
             UIApplication.shared.isIdleTimerDisabled = true
         }
@@ -195,15 +206,29 @@ struct ContentView: View {
                     .tracking(1.7)
                     .foregroundStyle(lav)
                 Spacer()
-                Button {
-                    unitToggle()
-                } label: {
-                    Text(unit)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(soft)
-                        .padding(.trailing, 12)
+                HStack(spacing: 2) {
+                    ForEach([true, false], id: \.self) { kg in
+                        Button {
+                            if kg != kgMode { unitToggle() }
+                        } label: {
+                            Text(kg ? "KG" : "LB")
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(0.7)
+                                .foregroundStyle(kgMode == kg ? .white : soft)
+                                .frame(width: 34, height: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .fill(kgMode == kg ? AnyShapeStyle(hotGrad) : AnyShapeStyle(lav.opacity(0.05)))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(kgMode == kg ? Color.clear : lav.opacity(0.28), lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(.trailing, 12)
                 Button {
                     showWeigh = true
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
@@ -227,6 +252,7 @@ struct ContentView: View {
                 Button {
                     rotation = (rotation + Plan.sessions.count - 1) % Plan.sessions.count
                     restEnd = nil
+                    RestAlerts.shared.cancel()
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 } label: {
                     Image(systemName: "chevron.backward")
@@ -327,6 +353,7 @@ struct ContentView: View {
                     set: { weights[lift] = $0 }
                 ), format: .number)
                 .keyboardType(.decimalPad)
+                .focused($typing, equals: lift)
                 .multilineTextAlignment(.trailing)
                 .font(.system(size: 13))
                 .frame(width: 52)
@@ -336,7 +363,7 @@ struct ContentView: View {
             HStack(spacing: 6) {
                 ForEach(0..<count, id: \.self) { s in
                     Button {
-                        toggle(key, s, rest: ex.rest + extraRest)
+                        toggle(key, s, rest: ex.rest + extraRest, lift: shown(ex))
                     } label: {
                         RoundedRectangle(cornerRadius: 7)
                             .fill(done.contains(s) ? AnyShapeStyle(hot) : AnyShapeStyle(Color.clear))
@@ -503,14 +530,16 @@ struct ContentView: View {
         .onTapGesture { showDone = false }
     }
 
-    private func toggle(_ key: String, _ setIndex: Int, rest: Int) {
+    private func toggle(_ key: String, _ setIndex: Int, rest: Int, lift: String) {
         var list = ticks[key] ?? []
         if list.contains(setIndex) {
             list.removeAll { $0 == setIndex }
         } else {
             list.append(setIndex)
             restTotal = rest
-            restEnd = Date().addingTimeInterval(Double(rest))
+            let end = Date().addingTimeInterval(Double(rest))
+            restEnd = end
+            RestAlerts.shared.schedule(at: end, label: "\(lift), set \(setIndex + 1) done")
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
         ticks[key] = list
@@ -547,7 +576,19 @@ struct ContentView: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
 
+    /// Switching units carries the numbers with it: kg to lb in fives, lb to kg in
+    /// two-and-a-halves. Otherwise twenty kilos silently becomes twenty pounds.
     private func unitToggle() {
+        var moved: [String: Double] = [:]
+        for (key, value) in weights {
+            guard value > 0 else { continue }
+            if kgMode {
+                moved[key] = max(5, (value * 2.2046226 / 5).rounded() * 5)
+            } else {
+                moved[key] = max(2.5, (value / 2.2046226 / 2.5).rounded() * 2.5)
+            }
+        }
+        weights = moved
         kgMode.toggle()
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
@@ -586,6 +627,7 @@ struct ContentView: View {
 
         rotation = (rotation + 1) % Plan.sessions.count
         restEnd = nil
+        RestAlerts.shared.cancel()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         showDone = true
     }
