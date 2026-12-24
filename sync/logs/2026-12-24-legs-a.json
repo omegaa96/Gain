@@ -1,0 +1,48 @@
+{
+  "date" : "2026-12-23",
+  "finishedAt" : "2026-12-24T05:48:27Z",
+  "minutes" : 60,
+  "recovery" : "green",
+  "session" : "Legs A",
+  "sets" : [
+    {
+      "effort" : "hard",
+      "exercise" : "Back squat",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 64
+    },
+    {
+      "effort" : "good",
+      "exercise" : "Stiff-leg deadlift",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 84
+    },
+    {
+      "effort" : "good",
+      "exercise" : "Leg curl",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 50
+    },
+    {
+      "exercise" : "Leg extension",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Hip adduction",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Calf raise",
+      "planned" : 3,
+      "sets" : 0,
+      "weight" : 0
+    }
+  ]
+}
