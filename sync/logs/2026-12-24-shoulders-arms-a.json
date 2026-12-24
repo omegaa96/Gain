@@ -1,0 +1,45 @@
+{
+  "date" : "2026-12-23",
+  "finishedAt" : "2026-12-24T05:48:30Z",
+  "minutes" : 60,
+  "recovery" : "green",
+  "session" : "Shoulders \/ Arms A",
+  "sets" : [
+    {
+      "exercise" : "Overhead press",
+      "planned" : 3,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Weighted dip",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Cable kickback",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Cable lateral raise",
+      "planned" : 3,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Preacher curl",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "exercise" : "Hammer curl",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    }
+  ]
+}
