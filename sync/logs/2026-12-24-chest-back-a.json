@@ -1,0 +1,50 @@
+{
+  "date" : "2026-12-23",
+  "finishedAt" : "2026-12-24T05:48:31Z",
+  "minutes" : 60,
+  "recovery" : "green",
+  "session" : "Chest \/ Back A",
+  "sets" : [
+    {
+      "effort" : "good",
+      "exercise" : "Bench press",
+      "planned" : 3,
+      "sets" : 3,
+      "weight" : 30
+    },
+    {
+      "effort" : "good",
+      "exercise" : "Lat pulldown",
+      "planned" : 2,
+      "sets" : 2,
+      "weight" : 70
+    },
+    {
+      "effort" : "good",
+      "exercise" : "Cable crossover",
+      "planned" : 2,
+      "sets" : 2,
+      "weight" : 40
+    },
+    {
+      "exercise" : "Chest-supported row",
+      "planned" : 2,
+      "sets" : 0,
+      "weight" : 0
+    },
+    {
+      "effort" : "good",
+      "exercise" : "Kneeling cable row",
+      "planned" : 2,
+      "sets" : 2,
+      "weight" : 30
+    },
+    {
+      "effort" : "good",
+      "exercise" : "Rear delt fly",
+      "planned" : 2,
+      "sets" : 2,
+      "weight" : 40
+    }
+  ]
+}
