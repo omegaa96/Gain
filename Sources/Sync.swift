@@ -10,6 +10,7 @@ struct SetLog: Codable {
     var planned: Int
     var weight: Double?
     var effort: String?
+    var perSet: [Double]?
 }
 
 struct SessionLog: Codable {
@@ -19,6 +20,7 @@ struct SessionLog: Codable {
     var recovery: String
     var finishedAt: String
     var sets: [SetLog]
+    var unit: String
 }
 
 // MARK: - Token in the keychain (never UserDefaults, never the repo)
@@ -114,7 +116,7 @@ final class GainSync: ObservableObject {
             return
         }
 
-        let stamp = String(log.finishedAt.prefix(10))
+        let stamp = localStamp(log.finishedAt)
         let slug = log.session
             .lowercased()
             .replacingOccurrences(of: " / ", with: "-")
@@ -140,6 +142,7 @@ final class GainSync: ObservableObject {
             switch code {
             case 200, 201:
                 note("sent " + stamp + " " + log.session)
+                await appendRow(log, stamp: stamp)
             case 401, 403:
                 note("token rejected")
             case 422:
@@ -150,6 +153,56 @@ final class GainSync: ObservableObject {
         } catch {
             note("offline, nothing sent")
         }
+    }
+
+    // The day the session happened, in his own timezone rather than UTC.
+    private func localStamp(_ iso: String) -> String {
+        let when = ISO8601DateFormatter().date(from: iso) ?? Date()
+        let day = DateFormatter()
+        day.dateFormat = "yyyy-MM-dd"
+        day.timeZone = .current
+        return day.string(from: when)
+    }
+
+    // One small rolling file, sync/index.json: every recent session in a line,
+    // so a check is a single read instead of opening each log.
+    private func appendRow(_ log: SessionLog, stamp: String) async {
+        let path = "sync/index.json"
+        var rows: [[String: Any]] = []
+        var existing: String? = nil
+
+        if let reply = try? await URLSession.shared.data(for: request(api + "/" + path)),
+           (reply.1 as? HTTPURLResponse)?.statusCode == 200,
+           let object = (try? JSONSerialization.jsonObject(with: reply.0)) as? [String: Any] {
+            existing = object["sha"] as? String
+            if let encoded = object["content"] as? String,
+               let raw = Data(base64Encoded: encoded.replacingOccurrences(of: "\n", with: "")),
+               let old = (try? JSONSerialization.jsonObject(with: raw)) as? [[String: Any]] {
+                rows = old
+            }
+        }
+
+        rows.append([
+            "date": stamp,
+            "session": log.session,
+            "minutes": log.minutes,
+            "recovery": log.recovery,
+            "done": log.sets.reduce(0) { $0 + $1.sets },
+            "planned": log.sets.reduce(0) { $0 + $1.planned },
+            "top": log.sets.compactMap { $0.weight }.max() ?? 0,
+            "unit": log.unit
+        ])
+        if rows.count > 60 { rows = Array(rows.suffix(60)) }
+
+        guard let raw = try? JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys]) else { return }
+        var body: [String: Any] = [
+            "message": "index " + stamp + " " + log.session,
+            "content": raw.base64EncodedString(),
+            "branch": branch
+        ]
+        if let existing { body["sha"] = existing }
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
+        _ = try? await URLSession.shared.data(for: request(api + "/" + path, method: "PUT", body: payload))
     }
 
     // Plain check that the token works and the repo is reachable.

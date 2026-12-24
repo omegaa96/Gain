@@ -666,7 +666,8 @@ struct ContentView: View {
             minutes: 0,
             recovery: recovery,
             finishedAt: ISO8601DateFormatter().string(from: Date()),
-            sets: [SetLog(exercise: "Bodyweight", sets: 1, planned: 1, weight: w, effort: "good")]
+            sets: [SetLog(exercise: "Bodyweight", sets: 1, planned: 1, weight: w, effort: "good")],
+            unit: "lb"
         )
         Task { await sync.push(log) }
     }
@@ -678,15 +679,18 @@ struct ContentView: View {
             minutes: minutes,
             recovery: recovery,
             finishedAt: ISO8601DateFormatter().string(from: Date()),
-            sets: visible.enumerated().map { index, ex in
-                SetLog(
+            sets: visible.enumerated().map { index, ex -> SetLog in
+                let ticked = (ticks[tickKey(ex)] ?? []).sorted()
+                return SetLog(
                     exercise: shown(ex),
-                    sets: (ticks[tickKey(ex)] ?? []).count,
+                    sets: ticked.count,
                     planned: setsFor(ex, index: index),
                     weight: topWeight(liftKey(ex)),
-                    effort: effort[liftKey(ex)]
+                    effort: effort[liftKey(ex)],
+                    perSet: ticked.isEmpty ? nil : ticked.map { weightFor(liftKey(ex), $0) }
                 )
-            }
+            },
+            unit: kgMode ? "kg" : "lb"
         )
         Task { await sync.push(log) }
 
