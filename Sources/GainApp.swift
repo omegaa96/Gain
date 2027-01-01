@@ -25,7 +25,7 @@ struct RootView: View {
                 .tag(0)
 
             PantryView()
-                .tabItem { Label("Pantry", systemImage: "basket.fill") }
+                .tabItem { Label("Pantry", systemImage: "cart.fill") }
                 .tag(1)
         }
         .tint(lav)
