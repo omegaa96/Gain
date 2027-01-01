@@ -41,9 +41,13 @@ enum PantrySeed {
         ]),
         Recipe(id: "shake", name: "The shake", serves: 1, ingredients: [
             Ingredient(name: "Ryse protein", qty: 1, unit: "scoop", aisle: "Dry goods"),
-            Ingredient(name: "Whole milk", qty: 300, unit: "ml", aisle: "Dairy")
+            Ingredient(name: "Whole milk", qty: 210, unit: "ml", aisle: "Dairy"),
+            Ingredient(name: "Peanut butter", qty: 1, unit: "tbsp", aisle: "Dry goods"),
+            Ingredient(name: "Banana", qty: 0.5, unit: "each", aisle: "Produce"),
+            Ingredient(name: "Protein oats", qty: 25, unit: "g", aisle: "Dry goods")
         ], steps: [
-            "One scoop, milk to the top of the bottle, shake hard."
+            "Milk in first, then powder, banana and oats, peanut butter last.",
+            "Blend 30 seconds; when it stalls, shake the cup and go again."
         ]),
         Recipe(id: "salmon", name: "Sheet-pan salmon", serves: 1, ingredients: [
             Ingredient(name: "Salmon", qty: 200, unit: "g", aisle: "Meat"),

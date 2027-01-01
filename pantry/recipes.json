@@ -1,0 +1,466 @@
+{
+  "version": 1,
+  "updated": "2027-01-01",
+  "recipes": [
+    {
+      "id": "omelette",
+      "name": "Two omelettes",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Eggs",
+          "qty": 4.0,
+          "unit": "each",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Butter",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Cheese",
+          "qty": 30.0,
+          "unit": "g",
+          "aisle": "Dairy"
+        }
+      ],
+      "steps": [
+        "Four eggs, beaten, in the pan at 250 degrees.",
+        "Fold once, cheese inside, off before it browns."
+      ]
+    },
+    {
+      "id": "shake",
+      "name": "The shake",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Ryse protein",
+          "qty": 1.0,
+          "unit": "scoop",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Whole milk",
+          "qty": 210.0,
+          "unit": "ml",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Peanut butter",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Banana",
+          "qty": 0.5,
+          "unit": "each",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Protein oats",
+          "qty": 25.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Milk in first, then powder, banana and oats, peanut butter last.",
+        "Blend 30 seconds; when it stalls, shake the cup and go again."
+      ]
+    },
+    {
+      "id": "salmon",
+      "name": "Sheet-pan salmon",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Salmon",
+          "qty": 200.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Rice",
+          "qty": 100.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Broccoli",
+          "qty": 150.0,
+          "unit": "g",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Lemon",
+          "qty": 1.0,
+          "unit": "each",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Olive oil",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Rice on first, it takes longest.",
+        "Salmon and broccoli on the sheet, lemon over, until the fish flakes."
+      ]
+    },
+    {
+      "id": "chicken",
+      "name": "Chicken and rice",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Chicken thighs",
+          "qty": 250.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Rice",
+          "qty": 120.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Broccoli",
+          "qty": 150.0,
+          "unit": "g",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Olive oil",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Thighs in a hot pan, skin down, don't move them.",
+        "Rice and broccoli alongside; salt at the end."
+      ]
+    },
+    {
+      "id": "chili",
+      "name": "Beef chili",
+      "serves": 2,
+      "ingredients": [
+        {
+          "name": "Ground beef",
+          "qty": 300.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Kidney beans",
+          "qty": 1.0,
+          "unit": "can",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Onion",
+          "qty": 1.0,
+          "unit": "each",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Crushed tomato",
+          "qty": 1.0,
+          "unit": "can",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Chili powder",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Onion down first, then the beef until it's brown.",
+        "Beans, tomato, chili powder, lid on, twenty minutes."
+      ]
+    },
+    {
+      "id": "tacos",
+      "name": "Tilapia tacos",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Tilapia",
+          "qty": 200.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Tortillas",
+          "qty": 4.0,
+          "unit": "each",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Cabbage",
+          "qty": 100.0,
+          "unit": "g",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Lime",
+          "qty": 1.0,
+          "unit": "each",
+          "aisle": "Produce"
+        }
+      ],
+      "steps": [
+        "Fish in the pan, two minutes a side, break it up.",
+        "Cabbage raw on top, lime squeezed over the whole thing."
+      ]
+    },
+    {
+      "id": "shrimp",
+      "name": "Shrimp pasta",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Shrimp",
+          "qty": 200.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Pasta",
+          "qty": 120.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Garlic",
+          "qty": 2.0,
+          "unit": "clove",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Parmesan",
+          "qty": 30.0,
+          "unit": "g",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Spinach",
+          "qty": 100.0,
+          "unit": "g",
+          "aisle": "Produce"
+        }
+      ],
+      "steps": [
+        "Pasta on. Garlic in oil, then the shrimp, sixty seconds a side.",
+        "Spinach in at the end, parmesan off the heat."
+      ]
+    },
+    {
+      "id": "oats",
+      "name": "Overnight oats",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Oats",
+          "qty": 60.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Whole milk",
+          "qty": 200.0,
+          "unit": "ml",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Honey",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Peanut butter",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Everything in a jar, stir once, fridge overnight.",
+        "Eat it cold; it's better than it sounds."
+      ]
+    },
+    {
+      "id": "rolls",
+      "name": "Pizza rolls",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Totino's pizza rolls",
+          "qty": 1.0,
+          "unit": "bag",
+          "aisle": "Frozen"
+        }
+      ],
+      "steps": [
+        "Air fryer, 400, eight minutes, don't crowd them."
+      ]
+    },
+    {
+      "id": "beefbowl",
+      "name": "Beef and rice bowl",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Ground beef",
+          "qty": 250.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Rice",
+          "qty": 120.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Onion",
+          "qty": 1.0,
+          "unit": "each",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Olive oil",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Beef into a hot pan, break it up, onion in when it's half browned.",
+        "Rice under it, salt and pepper, eat it out of the bowl."
+      ]
+    },
+    {
+      "id": "shrimpbroc",
+      "name": "Shrimp and broccoli",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Shrimp",
+          "qty": 200.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Broccoli",
+          "qty": 150.0,
+          "unit": "g",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Rice",
+          "qty": 100.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Garlic",
+          "qty": 2.0,
+          "unit": "clove",
+          "aisle": "Produce"
+        },
+        {
+          "name": "Olive oil",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Rice on first. Broccoli in the pan with a splash of water, lid on, three minutes.",
+        "Garlic, then the shrimp, sixty seconds a side. Over the rice."
+      ]
+    },
+    {
+      "id": "tilapiarice",
+      "name": "Tilapia and rice",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Tilapia",
+          "qty": 200.0,
+          "unit": "g",
+          "aisle": "Meat"
+        },
+        {
+          "name": "Rice",
+          "qty": 120.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Butter",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Lemon",
+          "qty": 1.0,
+          "unit": "each",
+          "aisle": "Produce"
+        }
+      ],
+      "steps": [
+        "Fish patted dry, butter in the pan, three minutes a side.",
+        "Lemon over both, rice underneath."
+      ]
+    },
+    {
+      "id": "friedrice",
+      "name": "Egg fried rice",
+      "serves": 1,
+      "ingredients": [
+        {
+          "name": "Eggs",
+          "qty": 2.0,
+          "unit": "each",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Rice",
+          "qty": 150.0,
+          "unit": "g",
+          "aisle": "Dry goods"
+        },
+        {
+          "name": "Butter",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dairy"
+        },
+        {
+          "name": "Soy sauce",
+          "qty": 1.0,
+          "unit": "tbsp",
+          "aisle": "Dry goods"
+        }
+      ],
+      "steps": [
+        "Butter hot, eggs straight in, stir them hard until they're just set.",
+        "Rice in, soy over, keep it moving for two minutes."
+      ]
+    }
+  ]
+}

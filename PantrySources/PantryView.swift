@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct PantryView: View {
+    @StateObject private var store = RecipeStore()
     /// 0 recipes, 1 the kitchen, 2 the list, 3 in the aisle.
     @State private var mode = 0
     @State private var chosen: Set<String> = []
@@ -28,7 +29,7 @@ struct PantryView: View {
     }
 
     private var picked: [Recipe] {
-        PantrySeed.recipes.filter { chosen.contains($0.id) }
+        store.recipes.filter { chosen.contains($0.id) }
     }
 
     private var list: [(aisle: String, items: [Ingredient])] {
@@ -43,7 +44,7 @@ struct PantryView: View {
     private var pantryNames: [String] {
         var seen = Set<String>()
         var out: [String] = []
-        for ing in PantrySeed.recipes.flatMap({ $0.ingredients }) {
+        for ing in store.recipes.flatMap({ $0.ingredients }) {
             if seen.insert(ing.name.lowercased()).inserted { out.append(ing.name) }
         }
         for name in handExtra {
@@ -61,7 +62,7 @@ struct PantryView: View {
 
     /// What he can make now, or nearly: ranked by how few things are missing.
     private var hits: [Hit] {
-        PantrySeed.recipes.compactMap { recipe in
+        store.recipes.compactMap { recipe in
             let names = recipe.ingredients.map { $0.name }
             let missing = names.filter { !inHand.contains($0.lowercased()) }
             let have = names.count - missing.count
@@ -99,6 +100,7 @@ struct PantryView: View {
                 .padding(.top, 6)
                 .padding(.bottom, 28)
             }
+            .refreshable { store.refresh() }
         }
         .background(paper.ignoresSafeArea())
         .preferredColorScheme(.light)
@@ -173,7 +175,7 @@ struct PantryView: View {
 
     private var recipesPage: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(PantrySeed.recipes) { recipe in
+            ForEach(store.recipes) { recipe in
                 Button {
                     toggleChoice(recipe)
                 } label: {
@@ -207,7 +209,7 @@ struct PantryView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if recipe.id != PantrySeed.recipes.last?.id {
+                if recipe.id != store.recipes.last?.id {
                     Divider().overlay(lav.opacity(0.10))
                 }
             }
