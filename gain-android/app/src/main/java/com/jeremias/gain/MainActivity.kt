@@ -79,11 +79,15 @@ class MainActivity : ComponentActivity() {
 
 private fun buzz(ctx: Context, ms: Long) {
     val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-    } else {
-        @Suppress("DEPRECATION")
-        v.vibrate(ms)
+    // Missing VIBRATE permission throws a SecurityException, and on a finished session that
+    // landed as a crash. The buzz is a nicety; it must never take the screen down with it.
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            v.vibrate(ms)
+        }
     }
 }
 
