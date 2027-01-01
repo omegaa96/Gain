@@ -421,22 +421,20 @@ private fun GainScreen() {
         showDone = true
     }
 
-    val restLabel: String
-        get() {
-            val end = restEnd ?: return "rest"
-            if (now >= end && heart.bpm > 120) return "hold"
-            val remaining = max(0, ((end - now) / 1000.0).roundToInt())
-            return String.format(Locale.US, "%d:%02d", remaining / 60, remaining % 60)
-        }
+    fun restLabel(): String {
+        val end = restEnd ?: return "rest"
+        if (now >= end && heart.bpm > 120) return "hold"
+        val remaining = max(0, ((end - now) / 1000.0).roundToInt())
+        return String.format(Locale.US, "%d:%02d", remaining / 60, remaining % 60)
+    }
 
-    val progress: Float
-        get() {
-            val end = restEnd ?: return 0f
-            val remaining = max(0.0, (end - now).toDouble())
-            val total = restTotal.toDouble()
-            if (total <= 0) return 0f
-            return min(1.0, max(0.0, 1 - remaining / (total * 1000.0))).toFloat()
-        }
+    fun progress(): Float {
+        val end = restEnd ?: return 0f
+        val remaining = max(0.0, (end - now).toDouble())
+        val total = restTotal.toDouble()
+        if (total <= 0) return 0f
+        return min(1.0, max(0.0, 1 - remaining / (total * 1000.0))).toFloat()
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(Paper)) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -536,10 +534,10 @@ private fun GainScreen() {
 
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(restLabel, color = Lav, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(restLabel(), color = Lav, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(11.dp))
                     LinearProgressIndicator(
-                        progress = { progress },
+                        progress = { progress() },
                         modifier = Modifier.weight(1f).height(4.dp),
                         color = Lav,
                         trackColor = Lav.copy(alpha = 0.16f)
