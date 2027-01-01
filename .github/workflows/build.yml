@@ -10,10 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        scheme: [Gain, Pantry]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -23,10 +20,10 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
-      - name: Build ${{ matrix.scheme }}
+      - name: Build Gain
         run: |
           xcodebuild -project Gain.xcodeproj \
-            -scheme "${{ matrix.scheme }}" \
+            -scheme Gain \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -38,14 +35,15 @@ jobs:
       - name: Package IPA
         run: |
           mkdir -p out/Payload
-          cp -R "build/Build/Products/Release-iphoneos/${{ matrix.scheme }}.app" out/Payload/
+          cp -R "build/Build/Products/Release-iphoneos/Gain.app" out/Payload/
           cd out
-          zip -r "../${{ matrix.scheme }}.ipa" Payload
+          zip -r "../Gain.ipa" Payload
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.scheme }}-ipa
-          path: ${{ matrix.scheme }}.ipa
+          name: Gain-ipa
+          path: Gain.ipa
+          retention-days: 30
 
   publish:
     needs: build

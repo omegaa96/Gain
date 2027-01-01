@@ -232,6 +232,7 @@ final class GainSync: ObservableObject {
 struct SyncSheet: View {
     @Binding var showing: Bool
     @ObservedObject var sync = GainSync.shared
+    @ObservedObject var heartRate = HeartReader.shared
     @State private var token: String = ""
 
     private let paper = Color(red: 0.98, green: 0.973, blue: 1.0)
@@ -253,6 +254,40 @@ struct SyncSheet: View {
                 Text("Paste the token once. It lives in the phone's keychain, never in the repo.")
                     .font(.system(size: 12.5))
                     .foregroundStyle(soft)
+
+                Divider().overlay(lav.opacity(0.15))
+
+                Text("STRAP")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.7)
+                    .foregroundStyle(lav)
+                Text("Which band the rest timer listens to. It remembers the one it connected to first, so a second band in the room can't take its place.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(soft)
+
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(heartRate.connected
+                         ? (heartRate.strapName.isEmpty ? "connected" : heartRate.strapName)
+                         : (heartRate.bluetoothOff ? "Bluetooth is off" : "not connected"))
+                        .font(.system(size: 13, design: .monospaced))
+                        .foregroundStyle(ink)
+                    Spacer()
+                    if heartRate.bpm > 0 {
+                        Text("\(heartRate.bpm) bpm")
+                            .font(.system(size: 13, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(lav)
+                    }
+                }
+
+                Button {
+                    heartRate.forgetStrap()
+                } label: {
+                    Text("Pick a different strap")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(lav)
+                }
+                .buttonStyle(.plain)
 
                 SecureField("github_pat_...", text: $token)
                     .textInputAutocapitalization(.never)

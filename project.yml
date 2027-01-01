@@ -7,33 +7,21 @@ targets:
   Gain:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - path: Sources
+      - path: PantrySources
+        excludes:
+          - "Assets.xcassets"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jeremias.gain
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.1"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Gain
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Gain reads your strap's heart rate over Bluetooth so the rest timer can hold until it comes down."
-        TARGETED_DEVICE_FAMILY: "1"
-        SWIFT_VERSION: "5.0"
-        CODE_SIGNING_ALLOWED: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  Pantry:
-    type: application
-    platform: iOS
-    sources: [PantrySources]
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.jeremias.pantry
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Pantry
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         CODE_SIGNING_ALLOWED: NO
@@ -43,7 +31,3 @@ schemes:
     build:
       targets:
         Gain: all
-  Pantry:
-    build:
-      targets:
-        Pantry: all
