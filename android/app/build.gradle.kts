@@ -28,9 +28,21 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    signingConfigs {
+        create("pantry") {
+            storeFile = file("pantry.jks")
+            storePassword = "pantry123"
+            keyAlias = "pantry"
+            keyPassword = "pantry123"
+        }
+    }
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("pantry")
+        }
         getByName("release") {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("pantry")
         }
     }
 }
