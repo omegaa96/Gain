@@ -1,0 +1,40 @@
+name: gain-android
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "gain-android/**"
+      - ".github/workflows/gain-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Build debug APK
+        working-directory: gain-android
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Collect
+        run: cp gain-android/app/build/outputs/apk/debug/app-debug.apk Gain-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gain-apk
+          path: Gain-android.apk
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gain-android-${{ github.run_number }}
+          name: Gain for Android ${{ github.run_number }}
+          files: Gain-android.apk
