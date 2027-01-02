@@ -290,6 +290,43 @@ final class GainSync: ObservableObject {
         return out
     }
 
+    // Every finished session in the log, newest first, for the log screen.
+    func history(limit: Int = 40) async -> [HistorySession] {
+        guard hasToken else { return [] }
+        guard let listing = await getJSON(api + "/sync/logs") as? [[String: Any]] else { return [] }
+        let names: [(String, String)] = listing.compactMap { f in
+            guard let name = f["name"] as? String,
+                  let path = f["path"] as? String,
+                  name.hasSuffix(".json") else { return nil }
+            return (name, path)
+        }.sorted { $0.0 > $1.0 }
+
+        var out: [HistorySession] = []
+        for (name, path) in names.prefix(limit) {
+            guard let text = await contentsText(path),
+                  let log = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let sets = log["sets"] as? [[String: Any]] else { continue }
+            let lifts = sets.map { one in
+                HistoryLift(
+                    name: one["exercise"] as? String ?? "",
+                    planned: (one["planned"] as? NSNumber)?.intValue ?? 0,
+                    done: (one["sets"] as? NSNumber)?.intValue ?? 0,
+                    weight: (one["weight"] as? NSNumber)?.doubleValue ?? 0,
+                    effort: one["effort"] as? String ?? ""
+                )
+            }
+            out.append(HistorySession(
+                id: name,
+                date: log["date"] as? String ?? String(name.prefix(10)),
+                session: log["session"] as? String ?? "",
+                unit: log["unit"] as? String ?? "",
+                minutes: (log["minutes"] as? NSNumber)?.intValue ?? 0,
+                lifts: lifts
+            ))
+        }
+        return out
+    }
+
     // Plain check that the token works and the repo is reachable.
     func test() async {
         guard hasToken else {
