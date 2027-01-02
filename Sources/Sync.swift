@@ -270,7 +270,8 @@ final class GainSync: ObservableObject {
             guard let text = await contentsText(entry.path),
                   let log = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
                   let sets = log["sets"] as? [[String: Any]] else { continue }
-            let unit = log["unit"] as? String ?? "kg"
+            // Older logs predate the unit field; an absent unit means "same as this phone".
+            let unit = log["unit"] as? String ?? ""
             let date = log["date"] as? String ?? ""
             for one in sets {
                 guard let name = one["exercise"] as? String, !name.isEmpty else { continue }
