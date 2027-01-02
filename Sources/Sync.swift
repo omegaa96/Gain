@@ -13,6 +13,12 @@ struct SetLog: Codable {
     var perSet: [Double]?
 }
 
+/// One lift as some phone last logged it, so the other phone can start from the number.
+struct RemoteLift {
+    let name: String
+    let last: LastTime
+}
+
 struct SessionLog: Codable {
     var date: String
     var session: String
@@ -129,11 +135,16 @@ final class GainSync: ObservableObject {
             note("could not encode the session")
             return
         }
-        let body: [String: Any] = [
-            "message": "session " + stamp + " " + log.session,
+        // A second finish on the same day should correct the first one, not be refused:
+        // without the sha GitHub answers 422 and the newer numbers are thrown away.
+        let existing = await shaOf(path)
+        var body: [String: Any] = [
+            "message": existing == nil ? "session " + stamp + " " + log.session
+                                       : "session " + stamp + " " + log.session + " (corrected)",
             "content": json.base64EncodedString(),
             "branch": branch
         ]
+        if let existing { body["sha"] = existing }
         guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
 
         do {
@@ -182,6 +193,9 @@ final class GainSync: ObservableObject {
             }
         }
 
+        // One row per session per day: finishing twice replaces the row instead of
+        // growing the index, and a row the other phone wrote survives untouched.
+        rows.removeAll { ($0["date"] as? String) == stamp && ($0["session"] as? String) == log.session }
         rows.append([
             "date": stamp,
             "session": log.session,
@@ -203,6 +217,76 @@ final class GainSync: ObservableObject {
         if let existing { body["sha"] = existing }
         guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
         _ = try? await URLSession.shared.data(for: request(api + "/" + path, method: "PUT", body: payload))
+    }
+
+    private func shaOf(_ path: String) async -> String? {
+        guard let (data, response) = try? await URLSession.shared.data(for: request(api + "/" + path)),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        return object["sha"] as? String
+    }
+
+    private func getJSON(_ url: String) async -> Any? {
+        guard let (data, response) = try? await URLSession.shared.data(for: request(url)),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONSerialization.jsonObject(with: data)
+    }
+
+    private func contentsText(_ path: String) async -> String? {
+        guard let object = await getJSON(api + "/" + path) as? [String: Any],
+              let encoded = object["content"] as? String,
+              let raw = Data(base64Encoded: encoded.replacingOccurrences(of: "\n", with: "")) else { return nil }
+        return String(data: raw, encoding: .utf8)
+    }
+
+    private func dayNumber(_ stamp: String) -> Int? {
+        let parts = stamp.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return parts[0] * 10000 + parts[1] * 100 + parts[2]
+    }
+
+    // The newest finished number per lift, from whichever phone did it last.
+    //
+    // The log files are the source of truth, not index.json: the index is a summary that
+    // has already lost rows once, so this lists sync/logs and opens the newest file for
+    // each session. Nothing here throws: a failure leaves the phone's own history alone.
+    func pull() async -> [RemoteLift] {
+        guard hasToken else { return [] }
+        var out: [RemoteLift] = []
+        guard let listing = await getJSON(api + "/sync/logs") as? [[String: Any]] else { return out }
+
+        var newest: [String: (day: Int, path: String)] = [:]
+        for file in listing {
+            guard let name = file["name"] as? String,
+                  let path = file["path"] as? String,
+                  name.hasSuffix(".json"), name.count > 13 else { continue }
+            guard let day = dayNumber(String(name.prefix(10))) else { continue }
+            let slug = String(name.dropFirst(11).dropLast(5))
+            if let seen = newest[slug], seen.day >= day { continue }
+            newest[slug] = (day, path)
+        }
+
+        for entry in newest.values {
+            guard let text = await contentsText(entry.path),
+                  let log = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let sets = log["sets"] as? [[String: Any]] else { continue }
+            let unit = log["unit"] as? String ?? "kg"
+            let date = log["date"] as? String ?? ""
+            for one in sets {
+                guard let name = one["exercise"] as? String, !name.isEmpty else { continue }
+                let done = (one["sets"] as? NSNumber)?.intValue ?? 0
+                if done <= 0 { continue }
+                let weight = (one["weight"] as? NSNumber)?.doubleValue ?? 0
+                out.append(RemoteLift(
+                    name: name,
+                    last: LastTime(date: date, weight: weight, unit: unit, sets: done,
+                                   planned: (one["planned"] as? NSNumber)?.intValue ?? 0,
+                                   effort: one["effort"] as? String ?? "")
+                ))
+            }
+        }
+        if !out.isEmpty { note("pulled \(out.count) lift(s) from the log") }
+        return out
     }
 
     // Plain check that the token works and the repo is reachable.
