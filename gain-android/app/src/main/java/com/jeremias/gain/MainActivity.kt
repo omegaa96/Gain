@@ -60,10 +60,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val Paper = Color(0xFFFAF8FF)
-private val Ink = Color(0xFF2B2340)
-private val Lav = Color(0xFF7D5CF0)
-private val Soft = Color(0xFF9C94B8)
+val Paper = Color(0xFFFAF8FF)
+val Ink = Color(0xFF2B2340)
+val Lav = Color(0xFF7D5CF0)
+val Soft = Color(0xFF9C94B8)
 private val LavLight = Color(0xFFC9B8FF)
 
 class MainActivity : ComponentActivity() {
@@ -113,13 +113,22 @@ private fun GainScreen() {
     var swaps by remember { mutableStateOf(store.strings("swaps")) }
     var kept by remember { mutableStateOf(store.strings("kept")) }
     var lastDone by remember { mutableStateOf(store.lastDone()) }
-    var restEnd by remember { mutableStateOf<Long?>(null) }
+    var restEnd by remember { mutableStateOf(store.restEnd.takeIf { it > System.currentTimeMillis() }) }
     var restTotal by remember { mutableStateOf(1) }
     var showDone by remember { mutableStateOf(false) }
     var showSync by remember { mutableStateOf(false) }
     var showWeigh by remember { mutableStateOf(false) }
     var swapTarget by remember { mutableStateOf<Exercise?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showLog by remember { mutableStateOf(false) }
+    var logLoading by remember { mutableStateOf(false) }
+    var history by remember { mutableStateOf<List<HistorySession>>(emptyList()) }
+
+    // The rest timer outlived the screen before this: the alarm rang, the countdown was gone.
+    fun setRest(end: Long?) {
+        restEnd = end
+        store.restEnd = end ?: 0L
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -153,7 +162,7 @@ private fun GainScreen() {
                 if (heart.bpm > 120) {
                     alerts.cancel()
                 } else {
-                    restEnd = null
+                    setRest(null)
                     buzz(ctx, 120)
                 }
             }
@@ -228,7 +237,8 @@ private fun GainScreen() {
 
     fun warmupHint(lift: String, bar: Boolean): String? {
         if (!bar) return null
-        val total = weights[lift] ?: 0.0
+        // Same number the plate maths uses: his heaviest set, not the first row's weight.
+        val total = max(topWeight(lift), weights[lift] ?: 0.0)
         if (total <= barWeight + 10) return null
         val steps = listOf(0.5, 0.7, 0.85)
         val reps = listOf(5, 3, 2)
@@ -346,7 +356,7 @@ private fun GainScreen() {
             val rest = ex.rest + extraRest()
             restTotal = rest
             val end = System.currentTimeMillis() + rest * 1000L
-            restEnd = end
+            setRest(end)
             alerts.schedule(end, "${shown(ex)}, set ${setIndex + 1} done")
             buzz(ctx, 25)
         }
@@ -410,7 +420,7 @@ private fun GainScreen() {
             recovery = recovery,
             finishedAt = isoNow(),
             sets = listOf(SetLog("Bodyweight", 1, 1, w, "good", null)),
-            unit = "lb"
+            unit = if (kgMode) "kg" else "lb"
         )
         scope.launch { sync.push(log) }
     }
@@ -456,7 +466,7 @@ private fun GainScreen() {
         lastDone = nextLast
         effortMap = mutableMapOf()
         rotation = (rotation + 1) % Plan.sessions.size
-        restEnd = null
+        setRest(null)
         alerts.cancel()
         buzz(ctx, 60)
         saveAll()
@@ -488,13 +498,19 @@ private fun GainScreen() {
                     Spacer(Modifier.width(4.dp))
                     UnitPill("LB", !kgMode) { if (kgMode) unitToggle() }
                     Spacer(Modifier.width(10.dp))
+                    Text("log", color = Soft, fontSize = 11.sp, modifier = Modifier.clickable {
+                        showLog = true
+                        logLoading = true
+                        scope.launch { history = sync.history(); logLoading = false }
+                    })
+                    Spacer(Modifier.width(10.dp))
                     Text("scale", color = Soft, fontSize = 11.sp, modifier = Modifier.clickable { showWeigh = true })
                     Spacer(Modifier.width(10.dp))
                     Text(if (sync.hasToken) "sync" else "off", color = if (sync.hasToken) Lav else Soft, fontSize = 11.sp, modifier = Modifier.clickable { showSync = true })
                     Spacer(Modifier.width(10.dp))
                     Text("<", color = Soft, fontSize = 15.sp, modifier = Modifier.clickable {
                         rotation = (rotation + Plan.sessions.size - 1) % Plan.sessions.size
-                        restEnd = null
+                        setRest(null)
                         alerts.cancel()
                         store.rotation = rotation
                     })
@@ -641,6 +657,10 @@ private fun GainScreen() {
             },
             dismissButton = { TextButton(onClick = { showWeigh = false }) { Text("Cancel", color = Soft) } }
         )
+    }
+
+    if (showLog) {
+        HistoryScreen(history, logLoading) { showLog = false }
     }
 
     if (showSync) {
