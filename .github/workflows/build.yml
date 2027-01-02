@@ -2,6 +2,14 @@ name: build
 on:
   push:
     branches: [ main ]
+    # A logged session writes sync/logs/<date>.json and then sync/index.json as two
+    # commits a second apart. Without this filter each one starts an iOS build, and a
+    # job that never gets a hosted macOS runner is reported back as a failure - two
+    # "build failed" emails per workout. .github/** also covers retry.log and edits
+    # to this file itself.
+    paths-ignore:
+      - 'sync/**'
+      - '.github/**'
   workflow_dispatch:
 
 permissions:
