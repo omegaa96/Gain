@@ -56,9 +56,15 @@ class Store(ctx: Context) {
         get() = prefs.getInt("minutes", 60)
         set(v) { prefs.edit().putInt("minutes", v).apply() }
 
+    /** Pounds by default: every barbell in this gym is in pounds. */
     var kgMode: Boolean
-        get() = prefs.getBoolean("kgMode", true)
+        get() = prefs.getBoolean("kgMode", false)
         set(v) { prefs.edit().putBoolean("kgMode", v).apply() }
+
+    /** When the rest ends, epoch millis, 0 for none. Kept so the countdown survives a close. */
+    var restEnd: Long
+        get() = prefs.getLong("restEnd", 0L)
+        set(v) { prefs.edit().putLong("restEnd", v).apply() }
 
     var weighIn: String
         get() = prefs.getString("weighIn", "") ?: ""
