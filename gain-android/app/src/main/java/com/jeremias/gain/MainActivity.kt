@@ -175,9 +175,9 @@ private fun GainScreen() {
     }
 
     fun extraRest(): Int = if (recovery == "yellow") 30 else if (recovery == "red") 60 else 0
-    fun tickKey(ex: Exercise): String = "${'$'}{Plan.todayKey}|${'$'}{session.id}|${'$'}{ex.id}"
+    fun tickKey(ex: Exercise): String = "${Plan.todayKey}|${session.id}|${ex.id}"
     fun swapKey(ex: Exercise): String = tickKey(ex)
-    fun keepKey(ex: Exercise): String = "${'$'}{session.id}|${'$'}{ex.id}"
+    fun keepKey(ex: Exercise): String = "${session.id}|${ex.id}"
     fun altOf(ex: Exercise): Alt? {
         val picked = swaps[swapKey(ex)] ?: return null
         return ex.alts.firstOrNull { it.id == picked }
@@ -185,18 +185,18 @@ private fun GainScreen() {
     fun shown(ex: Exercise): String = altOf(ex)?.name ?: ex.name
     fun barbell(ex: Exercise): Boolean = altOf(ex)?.bar ?: ex.bar
     fun liftKey(ex: Exercise): String {
-        val a = altOf(ex) ?: return "${'$'}{session.id}|${'$'}{ex.id}"
-        return "${'$'}{session.id}|${'$'}{ex.id}|${'$'}{a.id}"
+        val a = altOf(ex) ?: return "${session.id}|${ex.id}"
+        return "${session.id}|${ex.id}|${a.id}"
     }
     fun weightFor(lift: String, setIndex: Int): Double {
-        setW["${'$'}lift#${'$'}setIndex"]?.let { return it }
-        if (setIndex > 0) setW["${'$'}lift#${'$'}{setIndex - 1}"]?.let { return it }
+        setW["$lift#$setIndex"]?.let { return it }
+        if (setIndex > 0) setW["$lift#${setIndex - 1}"]?.let { return it }
         return weights[lift] ?: 0.0
     }
     fun topWeight(lift: String): Double {
         var best = weights[lift] ?: 0.0
         for (s in 0 until 8) {
-            val v = setW["${'$'}lift#${'$'}s"] ?: continue
+            val v = setW["$lift#$s"] ?: continue
             if (v > best) best = v
         }
         return best
@@ -222,8 +222,8 @@ private fun GainScreen() {
         }
         if (out.isEmpty()) return null
         val shownPlates = out.joinToString(" + ") { fmt(it) }
-        if (rest > 0.05) return "each side: ${'$'}shownPlates  (${'$'}{fmt(rest)} ${'$'}unit short)"
-        return "each side: ${'$'}shownPlates ${'$'}unit"
+        if (rest > 0.05) return "each side: $shownPlates  (${fmt(rest)} $unit short)"
+        return "each side: $shownPlates $unit"
     }
 
     fun warmupHint(lift: String, bar: Boolean): String? {
@@ -237,7 +237,7 @@ private fun GainScreen() {
             val raw = barWeight + (total - barWeight) * p
             val step = if (kgMode) 2.5 else 5.0
             val rounded = (raw / step).roundToInt() * step
-            parts.add("${'$'}{fmt(rounded)} x ${'$'}{reps[i]}")
+            parts.add("${fmt(rounded)} x ${reps[i]}")
         }
         return "warm up: " + parts.joinToString(", ") + " " + unit
     }
@@ -247,17 +247,17 @@ private fun GainScreen() {
     fun shortDate(iso: String): String {
         val parts = iso.split("-")
         if (parts.size != 3) return iso
-        return "${'$'}{parts[1]}/${'$'}{parts[2]}"
+        return "${parts[1]}/${parts[2]}"
     }
 
     fun lastTimeLine(ex: Exercise): String? {
         val lt = lastDone[liftKey(ex)] ?: return null
         if (lt.sets <= 0) return null
-        var head = "last ${'$'}{shortDate(lt.date)}: ${'$'}{fmt(lt.weight)} ${'$'}{lt.unit}, ${'$'}{lt.sets} of ${'$'}{lt.planned}"
+        var head = "last ${shortDate(lt.date)}: ${fmt(lt.weight)} ${lt.unit}, ${lt.sets} of ${lt.planned}"
         if (lt.effort.isNotEmpty()) head += " " + lt.effort
-        if (lt.sets < lt.planned) return "$head - same weight, finish all ${'$'}{lt.planned}"
+        if (lt.sets < lt.planned) return "$head - same weight, finish all ${lt.planned}"
         if (lt.effort == "hard") return "$head - same weight again"
-        return "$head - ${'$'}{jumpWord(barbell(ex))} more"
+        return "$head - ${jumpWord(barbell(ex))} more"
     }
 
     fun saveAll() {
@@ -309,7 +309,7 @@ private fun GainScreen() {
             restTotal = rest
             val end = System.currentTimeMillis() + rest * 1000L
             restEnd = end
-            alerts.schedule(end, "${'$'}{shown(ex)}, set ${'$'}{setIndex + 1} done")
+            alerts.schedule(end, "${shown(ex)}, set ${setIndex + 1} done")
             buzz(ctx, 25)
         }
         next[key] = list
@@ -513,7 +513,7 @@ private fun GainScreen() {
                         weightOf = { s -> weightFor(liftKey(ex), s) },
                         onWeight = { s, v ->
                             val nextSet = setW.toMutableMap()
-                            nextSet["${'$'}{liftKey(ex)}#${'$'}s"] = v
+                            nextSet["${liftKey(ex)}#$s"] = v
                             if (s == 0) {
                                 val nextW = weights.toMutableMap()
                                 nextW[liftKey(ex)] = v
@@ -547,7 +547,7 @@ private fun GainScreen() {
                         trackColor = Lav.copy(alpha = 0.16f)
                     )
                     Spacer(Modifier.width(11.dp))
-                    Text(if (heart.bpm > 0) "${'$'}{heart.bpm}" else "--", color = if (now >= (restEnd ?: Long.MAX_VALUE) && heart.bpm > 120) Lav else Soft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (heart.bpm > 0) "${heart.bpm}" else "--", color = if (now >= (restEnd ?: Long.MAX_VALUE) && heart.bpm > 120) Lav else Soft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(10.dp))
                 Box(
