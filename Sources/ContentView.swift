@@ -803,7 +803,7 @@ struct ContentView: View {
             return parts[0] * 10000 + parts[1] * 100 + parts[2]
         }
         let intoUnit: (Double, String) -> Double = { v, from in
-            if v <= 0 || from.isEmpty() || from == unit { return v }
+            if v <= 0 || from.isEmpty || from == unit { return v }
             if from == "kg" { return max(5, (v * 2.2046226 / 5).rounded() * 5) }
             return max(2.5, (v / 2.2046226 / 2.5).rounded() * 2.5)
         }
