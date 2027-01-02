@@ -288,7 +288,7 @@ private fun GainScreen() {
         }
         fun intoUnit(v: Double, from: String): Double = when {
             v <= 0 -> v
-            from == unit -> v
+            from.isEmpty() || from == unit -> v
             from == "kg" -> max(5.0, (v * 2.2046226 / 5).roundToInt() * 5.0)
             else -> max(2.5, (v / 2.2046226 / 2.5).roundToInt() * 2.5)
         }
