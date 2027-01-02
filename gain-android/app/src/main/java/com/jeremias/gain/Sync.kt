@@ -37,9 +37,13 @@ data class SessionLog(
     val unit: String
 )
 
+/** One lift as some phone last logged it, so the other phone can start from the number. */
+data class RemoteLift(val name: String, val last: LastTime)
+
 /**
  * A finished session goes up to the same repo the iPhone writes to, so the two
- * phones build one history instead of two.
+ * phones build one history instead of two. Since 2027-01-02 the reading half is
+ * here too: pull() hands the newest finished number per lift back to the screen.
  */
 class Sync(private val store: Store) {
     private val owner = "omegaa96"
@@ -64,6 +68,27 @@ class Sync(private val store: Store) {
             c.outputStream.write(body)
         }
         return c
+    }
+
+    /** A GET that returns the body as text, or null for any non-200. */
+    private fun getText(url: String): String? {
+        val c = request(url, "GET", null)
+        return try {
+            if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() }
+            else { c.errorStream?.close(); null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** yyyy-M-d or yyyy-MM-dd to one comparable number. */
+    private fun dayNumber(stamp: String): Int? {
+        val p = stamp.split("-")
+        if (p.size != 3) return null
+        val y = p[0].toIntOrNull() ?: return null
+        val m = p[1].toIntOrNull() ?: return null
+        val d = p[2].toIntOrNull() ?: return null
+        return y * 10000 + m * 100 + d
     }
 
     private fun note(text: String) {
@@ -113,22 +138,28 @@ class Sync(private val store: Store) {
         val path = "sync/logs/" + stamp + "-" + slug + ".json"
 
         val payload = JSONObject()
-        payload.put("message", "session $stamp ${log.session}")
         payload.put("content", Base64.encodeToString(jsonOf(log).toString().toByteArray(), Base64.NO_WRAP))
         payload.put("branch", branch)
 
         withContext(Dispatchers.IO) {
             try {
+                // A second finish on the same day should correct the first one, not be refused:
+                // without the sha GitHub answers 422 and the newer numbers are lost.
+                val existing = runCatching {
+                    JSONObject(getText(api() + "/" + path) ?: "{}").optString("sha", "")
+                }.getOrDefault("")
+                payload.put("message", if (existing.isEmpty()) "session $stamp ${log.session}"
+                                         else "session $stamp ${log.session} (corrected)")
+                if (existing.isNotEmpty()) payload.put("sha", existing)
                 val c = request(api() + "/" + path, "PUT", payload.toString().toByteArray())
                 val code = c.responseCode
-                c.inputStream?.close()
+                if (code in 200..299) c.inputStream?.close() else c.errorStream?.close()
                 when (code) {
                     200, 201 -> {
                         note("sent $stamp ${log.session}")
                         appendRow(log, stamp)
                     }
                     401, 403 -> note("token rejected")
-                    422 -> note("already sent for today")
                     else -> note("send failed, code $code")
                 }
             } catch (e: Exception) {
@@ -156,21 +187,24 @@ class Sync(private val store: Store) {
      */
     private fun appendRow(log: SessionLog, stamp: String) {
         val path = "sync/index.json"
-        var rows = mutableListOf<String>()
+        val rows = LinkedHashMap<String, JSONObject>()
         var existing: String? = null
 
         try {
-            val get = request(api() + "/" + path, "GET", null)
-            if (get.responseCode == 200) {
-                val text = get.inputStream.bufferedReader().use { it.readText() }
-                get.inputStream.close()
+            val text = getText(api() + "/" + path)
+            if (text != null) {
                 val object0 = JSONObject(text)
                 existing = object0.optString("sha", "")
                 val encoded = object0.optString("content", "")
                 if (encoded.isNotEmpty()) {
                     val raw = String(Base64.decode(encoded.replace("\n", ""), Base64.DEFAULT))
                     val old = runCatching { JSONArray(raw) }.getOrNull()
-                    if (old != null) for (i in 0 until old.length()) rows.add(old.getJSONObject(i).toString())
+                    // One row per session per day: finishing twice replaces the row instead
+                    // of growing the index, and a row the other phone wrote is kept.
+                    if (old != null) for (i in 0 until old.length()) {
+                        val r = old.optJSONObject(i) ?: continue
+                        rows[r.optString("date") + "|" + r.optString("session")] = r
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -195,11 +229,13 @@ class Sync(private val store: Store) {
         row.put("planned", planned)
         row.put("top", top)
         row.put("unit", log.unit)
-        rows.add(row.toString())
-        if (rows.size > 60) rows = rows.subList(rows.size - 60, rows.size).toMutableList()
+        rows[stamp + "|" + log.session] = row
+        if (rows.size > 60) {
+            for (k in rows.keys.toList().take(rows.size - 60)) rows.remove(k)
+        }
 
         val array = JSONArray()
-        for (r in rows) array.put(JSONObject(r))
+        for (r in rows.values) array.put(r)
 
         val payload = JSONObject()
         payload.put("message", "index $stamp ${log.session}")
@@ -214,6 +250,56 @@ class Sync(private val store: Store) {
         } catch (e: Exception) {
             // The log itself is already up; the index can wait for the next session.
         }
+    }
+
+    /**
+     * The newest finished number per lift, from whichever phone did it last.
+     *
+     * The log files are the source of truth, not index.json: the index is a summary that
+     * has already lost rows once, so this lists sync/logs and opens the newest file for
+     * each session. Nothing here throws: a failure just leaves the phone's own history alone.
+     */
+    suspend fun pull(): List<RemoteLift> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<RemoteLift>()
+        if (!hasToken) return@withContext out
+        try {
+            val listing = getText(api() + "/sync/logs") ?: return@withContext out
+            val files = runCatching { JSONArray(listing) }.getOrNull() ?: return@withContext out
+            val newest = HashMap<String, Pair<Int, String>>()
+            for (i in 0 until files.length()) {
+                val o = files.optJSONObject(i) ?: continue
+                val name = o.optString("name", "")
+                val path = o.optString("path", "")
+                if (!name.endsWith(".json") || name.length < 13 || path.isEmpty()) continue
+                val stamp = name.take(10)
+                val day = dayNumber(stamp) ?: continue
+                val slug = name.substring(11).removeSuffix(".json")
+                val seen = newest[slug]
+                if (seen == null || day > seen.first) newest[slug] = day to path
+            }
+            for (entry in newest.values) {
+                val text = getText(api() + "/" + entry.second) ?: continue
+                val encoded = runCatching { JSONObject(text).optString("content", "") }.getOrDefault("")
+                if (encoded.isEmpty()) continue
+                val raw = String(Base64.decode(encoded.replace("\n", ""), Base64.DEFAULT))
+                val log = runCatching { JSONObject(raw) }.getOrNull() ?: continue
+                val unit = log.optString("unit", "kg")
+                val date = log.optString("date", "")
+                val sets = log.optJSONArray("sets") ?: continue
+                for (j in 0 until sets.length()) {
+                    val s = sets.optJSONObject(j) ?: continue
+                    val name = s.optString("exercise", "")
+                    val done = s.optInt("sets", 0)
+                    val weight = if (s.isNull("weight")) 0.0 else s.optDouble("weight", 0.0)
+                    if (name.isEmpty() || done <= 0) continue
+                    out.add(RemoteLift(name, LastTime(date, weight, unit, done, s.optInt("planned", 0), s.optString("effort", ""))))
+                }
+            }
+            if (out.isNotEmpty()) note("pulled ${out.size} lift(s) from the log")
+        } catch (e: Exception) {
+            // Offline, or nothing shared yet.
+        }
+        out
     }
 
     /** Plain check that the token works and the repo is reachable. */
