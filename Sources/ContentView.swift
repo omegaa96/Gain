@@ -6,7 +6,7 @@ struct ContentView: View {
     @AppStorage("rotation") private var rotation = 0
     @AppStorage("recovery") private var recovery = "green"
     @AppStorage("minutes") private var minutes = 60
-    @AppStorage("kgMode") private var kgMode = true
+    @AppStorage("kgMode") private var kgMode = false
     @FocusState private var typing: String?
     @AppStorage("weighIn") private var weighIn = ""
     @State private var showWeigh = false
@@ -33,8 +33,17 @@ struct ContentView: View {
 
     @State private var restEnd: Date? = nil
     @State private var restTotal: Int = 1
+
+    /// The rest timer outlives the screen: the alarm always rang, the countdown used to be gone.
+    private func setRest(_ end: Date?) {
+        restEnd = end
+        UserDefaults.standard.set(end?.timeIntervalSince1970 ?? 0, forKey: "restEndAt")
+    }
     @State private var showDone = false
     @State private var showSync = false
+    @State private var showLog = false
+    @State private var log: [HistorySession] = []
+    @State private var logLoading = false
     @State private var now = Date()
 
     private let heart = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
@@ -147,7 +156,8 @@ struct ContentView: View {
     /// Three warm-up sets: half, about seventy percent, then a single near the working weight.
     private func warmupHint(_ lift: String, barbell: Bool) -> String? {
         guard barbell else { return nil }
-        let total = weights[lift] ?? 0
+        // The same number the plate maths uses: his heaviest set, not the first row's weight.
+        let total = max(topWeight(lift), weights[lift] ?? 0)
         guard total > barWeight + 10 else { return nil }
         let steps: [Double] = [0.5, 0.7, 0.85]
         let reps = [5, 3, 2]
@@ -215,13 +225,14 @@ struct ContentView: View {
         }
         .overlay { if showDone { donePanel } }
         .sheet(isPresented: $showSync) { SyncSheet(showing: $showSync) }
+        .sheet(isPresented: $showLog) { HistoryView(sessions: log, loading: logLoading) }
         .alert("Weigh-in", isPresented: $showWeigh) {
-            TextField("lb", text: $weighIn)
+            TextField(unit, text: $weighIn)
                 .keyboardType(.decimalPad)
             Button("Save") { pushWeighIn() }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("Sunday weigh-in, in pounds.")
+            Text("Sunday weigh-in, in " + (kgMode ? "kilos." : "pounds."))
         }
         .confirmationDialog("Instead of the programmed lift",
                             isPresented: Binding(get: { swapTarget != nil },
@@ -245,7 +256,7 @@ struct ContentView: View {
                     // Still above 120: keep the bar up and take the alert back.
                     RestAlerts.shared.cancel()
                 } else {
-                    restEnd = nil
+                    setRest(nil)
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
             }
@@ -297,6 +308,15 @@ struct ContentView: View {
                 }
                 .padding(.trailing, 12)
                 Button {
+                    openLog()
+                } label: {
+                    Image(systemName: "list.bullet")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(soft)
+                        .padding(.trailing, 12)
+                }
+                .buttonStyle(.plain)
+                Button {
                     showWeigh = true
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 } label: {
@@ -318,7 +338,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 Button {
                     rotation = (rotation + Plan.sessions.count - 1) % Plan.sessions.count
-                    restEnd = nil
+                    setRest(nil)
                     RestAlerts.shared.cancel()
                     UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                 } label: {
@@ -630,7 +650,7 @@ struct ContentView: View {
             typing = nil
             restTotal = rest
             let end = Date().addingTimeInterval(Double(rest))
-            restEnd = end
+            setRest(end)
             RestAlerts.shared.schedule(at: end, label: "\(lift), set \(setIndex + 1) done")
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
@@ -720,7 +740,7 @@ struct ContentView: View {
             recovery: recovery,
             finishedAt: ISO8601DateFormatter().string(from: Date()),
             sets: [SetLog(exercise: "Bodyweight", sets: 1, planned: 1, weight: w, effort: "good")],
-            unit: "lb"
+            unit: kgMode ? "kg" : "lb"
         )
         Task { await sync.push(log) }
     }
@@ -766,7 +786,7 @@ struct ContentView: View {
         save()
 
         rotation = (rotation + 1) % Plan.sessions.count
-        restEnd = nil
+        setRest(nil)
         RestAlerts.shared.cancel()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         showDone = true
@@ -806,6 +826,17 @@ struct ContentView: View {
         save()
     }
 
+    private func openLog() {
+        showLog = true
+        logLoading = true
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        Task {
+            let rows = await sync.history()
+            log = rows
+            logLoading = false
+        }
+    }
+
     private func load() {
         let d = UserDefaults.standard
         if let data = d.data(forKey: "ticks"), let v = try? JSONDecoder().decode([String: [Int]].self, from: data) { ticks = v }
@@ -813,6 +844,8 @@ struct ContentView: View {
         if let data = d.data(forKey: "setWeights"), let v = try? JSONDecoder().decode([String: Double].self, from: data) { setW = v }
         if let data = d.data(forKey: "effort"), let v = try? JSONDecoder().decode([String: String].self, from: data) { effort = v }
         if let data = d.data(forKey: "lastDone"), let v = try? JSONDecoder().decode([String: LastTime].self, from: data) { lastDone = v }
+        let storedEnd = d.double(forKey: "restEndAt")
+        if storedEnd > Date().timeIntervalSince1970 { restEnd = Date(timeIntervalSince1970: storedEnd) }
         if let data = d.data(forKey: "easyStreak"), let v = try? JSONDecoder().decode([String: Int].self, from: data) { easyStreak = v }
         if let data = d.data(forKey: "swaps"), let v = try? JSONDecoder().decode([String: String].self, from: data) {
             swaps = v.filter { $0.key.hasPrefix(Plan.todayKey + "|") }
