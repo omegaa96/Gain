@@ -294,26 +294,33 @@ final class GainSync: ObservableObject {
     func history(limit: Int = 40) async -> [HistorySession] {
         guard hasToken else { return [] }
         guard let listing = await getJSON(api + "/sync/logs") as? [[String: Any]] else { return [] }
-        let names: [(String, String)] = listing.compactMap { f in
+
+        var names: [(String, String)] = []
+        for f in listing {
             guard let name = f["name"] as? String,
                   let path = f["path"] as? String,
-                  name.hasSuffix(".json") else { return nil }
-            return (name, path)
-        }.sorted { $0.0 > $1.0 }
+                  name.hasSuffix(".json") else { continue }
+            names.append((name, path))
+        }
+        names.sort { $0.0 > $1.0 }
 
         var out: [HistorySession] = []
-        for (name, path) in names.prefix(limit) {
+        for pair in names.prefix(limit) {
+            let name = pair.0
+            let path = pair.1
             guard let text = await contentsText(path),
-                  let log = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)),
+                  let log = parsed as? [String: Any],
                   let sets = log["sets"] as? [[String: Any]] else { continue }
-            let lifts = sets.map { one in
-                HistoryLift(
+            var lifts: [HistoryLift] = []
+            for one in sets {
+                lifts.append(HistoryLift(
                     name: one["exercise"] as? String ?? "",
                     planned: (one["planned"] as? NSNumber)?.intValue ?? 0,
                     done: (one["sets"] as? NSNumber)?.intValue ?? 0,
                     weight: (one["weight"] as? NSNumber)?.doubleValue ?? 0,
                     effort: one["effort"] as? String ?? ""
-                )
+                ))
             }
             out.append(HistorySession(
                 id: name,
