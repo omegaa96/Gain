@@ -42,7 +42,7 @@ struct ContentView: View {
     @State private var showDone = false
     @State private var showSync = false
     @State private var showLog = false
-    @State private var log: [HistorySession] = []
+    @State private var historyRows: [HistorySession] = []
     @State private var logLoading = false
     @State private var now = Date()
 
@@ -225,7 +225,7 @@ struct ContentView: View {
         }
         .overlay { if showDone { donePanel } }
         .sheet(isPresented: $showSync) { SyncSheet(showing: $showSync) }
-        .sheet(isPresented: $showLog) { HistoryView(sessions: log, loading: logLoading) }
+        .sheet(isPresented: $showLog) { HistoryView(sessions: historyRows, loading: logLoading) }
         .alert("Weigh-in", isPresented: $showWeigh) {
             TextField(unit, text: $weighIn)
                 .keyboardType(.decimalPad)
@@ -832,7 +832,7 @@ struct ContentView: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         Task {
             let rows = await sync.history()
-            log = rows
+            historyRows = rows
             logLoading = false
         }
     }
