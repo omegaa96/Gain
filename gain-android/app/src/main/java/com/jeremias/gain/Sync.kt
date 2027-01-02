@@ -283,7 +283,8 @@ class Sync(private val store: Store) {
                 if (encoded.isEmpty()) continue
                 val raw = String(Base64.decode(encoded.replace("\n", ""), Base64.DEFAULT))
                 val log = runCatching { JSONObject(raw) }.getOrNull() ?: continue
-                val unit = log.optString("unit", "kg")
+                // Older logs predate the unit field; an absent unit means "same as this phone".
+                val unit = log.optString("unit", "")
                 val date = log.optString("date", "")
                 val sets = log.optJSONArray("sets") ?: continue
                 for (j in 0 until sets.length()) {
