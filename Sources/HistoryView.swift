@@ -105,7 +105,8 @@ struct HistoryView: View {
             }
             if showing {
                 VStack(alignment: .leading, spacing: 3) {
-                    ForEach(Array(s.lifts.enumerated()), id: \.offset) { _, l in
+                    ForEach(Array(s.lifts.enumerated()), id: \.offset) { pair in
+                        let l = pair.element
                         HStack {
                             Text(l.name)
                                 .font(.system(size: 12))
