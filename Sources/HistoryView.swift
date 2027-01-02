@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// One logged lift, as it came back out of the log.
 struct HistoryLift {
@@ -38,7 +39,7 @@ struct HistoryView: View {
     let sessions: [HistorySession]
     let loading: Bool
     @Environment(\.dismiss) private var dismiss
-    @State private var open: String? = nil
+    @State private var opened: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -88,7 +89,7 @@ struct HistoryView: View {
 
     @ViewBuilder
     private func sessionRow(_ s: HistorySession) -> some View {
-        let showing = open == s.id
+        let showing = opened == s.id
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text(s.date)
@@ -128,7 +129,7 @@ struct HistoryView: View {
         .padding(.vertical, 9)
         .contentShape(Rectangle())
         .onTapGesture {
-            open = showing ? nil : s.id
+            opened = showing ? nil : s.id
             UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         }
     }
