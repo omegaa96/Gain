@@ -275,6 +275,44 @@ private fun GainScreen() {
         store.kgMode = kgMode
     }
 
+    // The other phone's finished numbers, pulled once when the screen opens. It only fills a
+    // gap: whatever this phone recorded more recently wins.
+    LaunchedEffect(sync.hasToken) {
+        if (!sync.hasToken) return@LaunchedEffect
+        val remote = sync.pull()
+        if (remote.isEmpty()) return@LaunchedEffect
+        fun dayOf(s: String): Int {
+            val p = s.split("-")
+            if (p.size != 3) return 0
+            return (p[0].toIntOrNull() ?: 0) * 10000 + (p[1].toIntOrNull() ?: 0) * 100 + (p[2].toIntOrNull() ?: 0)
+        }
+        fun intoUnit(v: Double, from: String): Double = when {
+            v <= 0 -> v
+            from == unit -> v
+            from == "kg" -> max(5.0, (v * 2.2046226 / 5).roundToInt() * 5.0)
+            else -> max(2.5, (v / 2.2046226 / 2.5).roundToInt() * 2.5)
+        }
+        val nextWeights = weights.toMutableMap()
+        val nextLast = lastDone.toMutableMap()
+        fun take(key: String, name: String) {
+            val r = remote.lastOrNull { it.name.equals(name, ignoreCase = true) } ?: return
+            val local = nextLast[key]
+            if (local != null && dayOf(local.date) >= dayOf(r.last.date)) return
+            val w = intoUnit(r.last.weight, r.last.unit)
+            if (w > 0) nextWeights[key] = w
+            nextLast[key] = r.last.copy(weight = w, unit = unit)
+        }
+        for (s in Plan.sessions) {
+            for (ex in s.exercises) {
+                take(s.id + "|" + ex.id, ex.name)
+                for (a in ex.alts) take(s.id + "|" + ex.id + "|" + a.id, a.name)
+            }
+        }
+        weights = nextWeights
+        lastDone = nextLast
+        saveAll()
+    }
+
     fun markEffort(word: String, lift: String) {
         val next = effortMap.toMutableMap()
         val streak = easyStreak.toMutableMap()
