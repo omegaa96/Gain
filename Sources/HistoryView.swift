@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 /// One logged lift, as it came back out of the log.
