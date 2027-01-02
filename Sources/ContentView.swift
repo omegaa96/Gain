@@ -252,6 +252,7 @@ struct ContentView: View {
         }
         .onAppear {
             load()
+            Task { await mergeFromLog() }
             RestAlerts.shared.ask()
             HeartReader.shared.start()
             UIApplication.shared.isIdleTimerDisabled = true
@@ -769,6 +770,40 @@ struct ContentView: View {
         RestAlerts.shared.cancel()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         showDone = true
+    }
+
+    /// The other phone's finished numbers, pulled once when the screen opens. It only fills a
+    /// gap: whatever this phone recorded more recently wins, and a failure changes nothing.
+    private func mergeFromLog() async {
+        let remote = await sync.pull()
+        guard !remote.isEmpty else { return }
+        let dayOf: (String) -> Int = { stamp in
+            let parts = stamp.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { return 0 }
+            return parts[0] * 10000 + parts[1] * 100 + parts[2]
+        }
+        let intoUnit: (Double, String) -> Double = { v, from in
+            if v <= 0 || from == unit { return v }
+            if from == "kg" { return max(5, (v * 2.2046226 / 5).rounded() * 5) }
+            return max(2.5, (v / 2.2046226 / 2.5).rounded() * 2.5)
+        }
+        for one in Plan.sessions {
+            for ex in one.exercises {
+                func take(_ key: String, _ name: String) {
+                    guard let r = remote.last(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else { return }
+                    if let local = lastDone[key], dayOf(local.date) >= dayOf(r.last.date) { return }
+                    let w = intoUnit(r.last.weight, r.last.unit)
+                    if w > 0 { weights[key] = w }
+                    var copy = r.last
+                    copy.weight = w
+                    copy.unit = unit
+                    lastDone[key] = copy
+                }
+                take("\(one.id)|\(ex.id)", ex.name)
+                for a in ex.alts { take("\(one.id)|\(ex.id)|\(a.id)", a.name) }
+            }
+        }
+        save()
     }
 
     private func load() {
