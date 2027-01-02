@@ -303,6 +303,60 @@ class Sync(private val store: Store) {
         out
     }
 
+    /**
+     * Every finished session in the log, newest first, for the log screen.
+     * Read-only: correcting a session means finishing it again, which now updates the file.
+     */
+    suspend fun history(limit: Int = 40): List<HistorySession> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<HistorySession>()
+        if (!hasToken) return@withContext out
+        try {
+            val listing = getText(api() + "/sync/logs") ?: return@withContext out
+            val files = runCatching { JSONArray(listing) }.getOrNull() ?: return@withContext out
+            val names = mutableListOf<Pair<String, String>>()
+            for (i in 0 until files.length()) {
+                val o = files.optJSONObject(i) ?: continue
+                val name = o.optString("name", "")
+                if (name.endsWith(".json")) names.add(name to o.optString("path", ""))
+            }
+            names.sortByDescending { it.first }
+            for ((_, path) in names.take(limit)) {
+                if (path.isEmpty()) continue
+                val text = getText(api() + "/" + path) ?: continue
+                val encoded = runCatching { JSONObject(text).optString("content", "") }.getOrDefault("")
+                if (encoded.isEmpty()) continue
+                val raw = String(Base64.decode(encoded.replace("\n", ""), Base64.DEFAULT))
+                val log = runCatching { JSONObject(raw) }.getOrNull() ?: continue
+                val lifts = mutableListOf<HistoryLift>()
+                val sets = log.optJSONArray("sets") ?: JSONArray()
+                for (j in 0 until sets.length()) {
+                    val one = sets.optJSONObject(j) ?: continue
+                    lifts.add(
+                        HistoryLift(
+                            name = one.optString("exercise", ""),
+                            planned = one.optInt("planned", 0),
+                            done = one.optInt("sets", 0),
+                            weight = if (one.isNull("weight")) 0.0 else one.optDouble("weight", 0.0),
+                            effort = one.optString("effort", "")
+                        )
+                    )
+                }
+                out.add(
+                    HistorySession(
+                        date = log.optString("date", ""),
+                        session = log.optString("session", ""),
+                        unit = log.optString("unit", ""),
+                        minutes = log.optInt("minutes", 0),
+                        lifts = lifts
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            // Offline: the screen keeps whatever it already had.
+        }
+        out
+    }
+
     /** Plain check that the token works and the repo is reachable. */
     suspend fun test() {
         if (!hasToken) {
